@@ -9,7 +9,7 @@
 body{margin:0;overflow:hidden;background:#17212a;color:#fff;font:14px system-ui,sans-serif}
 canvas{display:block}
 #hud{position:fixed;z-index:3;left:12px;top:12px;display:flex;gap:7px;flex-wrap:wrap;max-width:calc(100vw - 24px)}
-.pill,button{color:#fff;background:#132033eF;border:1px solid #ffffff40;border-radius:10px;padding:9px 12px;box-shadow:0 3px 14px #0004}
+.pill,button{color:#fff;background:#132033ef;border:1px solid #ffffff40;border-radius:10px;padding:9px 12px;box-shadow:0 3px 14px #0004}
 button{cursor:pointer;font-weight:700}
 button:hover{background:#2b4056}
 button:disabled{opacity:.45;cursor:not-allowed}
@@ -45,11 +45,12 @@ button:disabled{opacity:.45;cursor:not-allowed}
  <div id="shopItems"></div>
  <small>Sort blocks to earn coins. Upgrades save in this browser.</small>
 </div>
-<div id="help">WASD move · Mouse look · Right-click pick up · Left-click throw/sort · E shop · Esc unlocks mouse</div>
-<div id="crosshair">+</div><div id="toast"></div>
+<div id="help">WASD move · Mouse look · Right-click pick up · Left-click throw/sort · E shop · Click canvas to capture mouse</div>
+<div id="crosshair">+</div>
+<div id="toast"></div>
 <div id="menu"><div class="card">
  <h1>🧱 Block Hill 3D</h1>
- <p id="menuText">Sort blocks into the chute with the matching color. Wrong chute? 45 blocks rain down onto the pile!</p>
+ <p>Sort blocks into the chute with the matching color. Wrong chute? 45 blocks rain down onto the pile!<br><br>WASD to move · Right-click to pick up · Left-click to throw.</p>
  <button id="playBtn">▶ Play</button>
  <button id="menuShopBtn">🛒 Upgrades</button>
  <button id="resumeBtn" style="display:none">↩ Resume</button>
@@ -58,6 +59,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 <script type="module">
 import * as THREE from "three";
 
+try {
 const COLORS=[
  {name:"Red",hex:0xe7473f},{name:"Blue",hex:0x347ce0},
  {name:"Yellow",hex:0xf0bd35},{name:"Green",hex:0x36ad65}
@@ -80,9 +82,9 @@ const upgrades=[
  {id:"superThrow",name:"💪 Super Throw",cost:90,desc:"Throw blocks faster."},
  {id:"coinBoost",name:"✨ Coin Bonus",cost:150,desc:"Earn double coins for sorting."},
  {id:"shield",name:"🛡️ Pile Shield",cost:55,desc:"Wrong chute adds 20 instead of 45."},
- {id:"slowTime",name:"⏱️ Slow-Time Field",cost:100,desc:"Thrown blocks move in slow motion."},
+ {id:"slowTime",name:"⏱️ Slow-Time Field",cost:100,desc:"Blocks move in slow motion."},
  {id:"multi",name:"🎯 Multi Pickup",cost:110,desc:"Pick up up to three nearby blocks."},
- {id:"lucky",name:"🍀 Lucky Sorter",cost:200,desc:"Sometimes save one block from a wrong chute."},
+ {id:"lucky",name:"🍀 Lucky Sorter",cost:200,desc:"Sometimes protect one block on a wrong sort."},
  {id:"magBoots",name:"🥾 Heavy Boots",cost:40,desc:"Move more steadily while carrying."}
 ];
 
@@ -104,66 +106,96 @@ document.body.appendChild(renderer.domElement);
 
 scene.add(new THREE.HemisphereLight(0xd8edff,0x526247,1.8));
 const sun=new THREE.DirectionalLight(0xffe1b2,3);
-sun.position.set(-20,32,16);sun.castShadow=true;
+sun.position.set(-20,32,16);
+sun.castShadow=true;
 sun.shadow.mapSize.set(2048,2048);
-sun.shadow.camera.left=-40;sun.shadow.camera.right=40;
-sun.shadow.camera.top=40;sun.shadow.camera.bottom=-40;
-sun.shadow.bias=-.00025;scene.add(sun);
+sun.shadow.camera.left=-40;
+sun.shadow.camera.right=40;
+sun.shadow.camera.top=40;
+sun.shadow.camera.bottom=-40;
+sun.shadow.bias=-.00025;
+scene.add(sun);
 
 const material=(c,r=.8,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
 function box(parent,w,h,d,mat,x,y,z,shadow=true){
  const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
- o.position.set(x,y,z);o.castShadow=shadow;o.receiveShadow=true;parent.add(o);return o;
+ o.position.set(x,y,z);
+ o.castShadow=shadow;
+ o.receiveShadow=true;
+ parent.add(o);
+ return o;
 }
+
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(180,180),material(0x557b45));
-ground.rotation.x=-Math.PI/2;ground.position.y=-.48;ground.receiveShadow=true;scene.add(ground);
+ground.rotation.x=-Math.PI/2;
+ground.position.y=-.48;
+ground.receiveShadow=true;
+scene.add(ground);
 box(scene,27,.75,27,material(0x806746),0,-.25,0);
 
 const fence=material(0x53666b,.65,.45),wood=material(0x493a2c);
 for(let i=0;i<16;i++){
- let t=i/15;
- for(const s of [-1,1]){
-  box(scene,.16,2.1,.16,wood,-13.2+t*26.4,.7,s*13.4);
-  box(scene,.16,2.1,.16,wood,s*13.4,.7,-13.2+t*26.4);
+ const t=i/15;
+ for(const side of [-1,1]){
+  box(scene,.16,2.1,.16,wood,-13.2+t*26.4,.7,side*13.4);
+  box(scene,.16,2.1,.16,wood,side*13.4,.7,-13.2+t*26.4);
  }
 }
 for(const y of [.15,1.15]){
- box(scene,27,.07,.07,fence,0,y,-13.4);box(scene,27,.07,.07,fence,0,y,13.4);
- box(scene,.07,.07,27,fence,-13.4,y,0);box(scene,.07,.07,27,fence,13.4,y,0);
+ box(scene,27,.07,.07,fence,0,y,-13.4);
+ box(scene,27,.07,.07,fence,0,y,13.4);
+ box(scene,.07,.07,27,fence,-13.4,y,0);
+ box(scene,.07,.07,27,fence,13.4,y,0);
 }
 for(let i=0;i<35;i++){
  const v=-13+i*.76;
- box(scene,.025,1.9,.025,fence,v,.65,-13.4,false);box(scene,.025,1.9,.025,fence,v,.65,13.4,false);
- box(scene,.025,1.9,.025,fence,-13.4,.65,v,false);box(scene,.025,1.9,.025,fence,13.4,.65,v,false);
+ box(scene,.025,1.9,.025,fence,v,.65,-13.4,false);
+ box(scene,.025,1.9,.025,fence,v,.65,13.4,false);
+ box(scene,.025,1.9,.025,fence,-13.4,.65,v,false);
+ box(scene,.025,1.9,.025,fence,13.4,.65,v,false);
 }
 for(let i=0;i<24;i++){
  const a=i/24*Math.PI*2,d=36+Math.random()*14;
  const hill=new THREE.Mesh(new THREE.SphereGeometry(10+Math.random()*7,12,8),material(i%2?0x668858:0x718e5b));
- hill.position.set(Math.cos(a)*d,-3,Math.sin(a)*d);hill.scale.y=.42;scene.add(hill);
+ hill.position.set(Math.cos(a)*d,-3,Math.sin(a)*d);
+ hill.scale.y=.42;
+ scene.add(hill);
 }
 
 const blocks=[],held=[],blockGeo=new THREE.BoxGeometry(.62,.62,.62);
 const blockMats=COLORS.map(c=>material(c.hex,.55,.02));
 const clock=new THREE.Clock();
 const player={x:0,y:1.7,z:8.5,vy:0,yaw:0,pitch:0,speed:6.2,onGround:true};
-const keys={};let locked=false,gameActive=false,toastTimer=0,saveTimer=0;
-const chutes=[],chuteZ=-10.1,chuteSpacing=4.4,chuteStart=-6.6;
+const keys={};
+let locked=false,gameActive=false,toastTimer=0,saveTimer=0;
+const chutes=[],chuteZ=-10.1,chuteStart=-6.6;
 
 for(let i=0;i<4;i++){
- const x=chuteStart+i*chuteSpacing,col=material(COLORS[i].hex,.48,.08);
- const dark=material(0x252c31,.74,.15),metal=material(0x89969a,.4,.55);
- const g=new THREE.Group();g.position.set(x,0,chuteZ);scene.add(g);
- const ramp=box(g,3.55,.16,4.7,dark,0,.75,1.55);ramp.rotation.x=-.18;
- const lane=box(g,3.12,.035,4.28,col,0,.85,1.52);lane.rotation.x=-.18;
+ const x=chuteStart+i*4.4;
+ const col=material(COLORS[i].hex,.48,.08);
+ const dark=material(0x252c31,.74,.15);
+ const metal=material(0x89969a,.4,.55);
+ const group=new THREE.Group();
+ group.position.set(x,0,chuteZ);
+ scene.add(group);
+
+ const ramp=box(group,3.55,.16,4.7,dark,0,.75,1.55);
+ ramp.rotation.x=-.18;
+ const lane=box(group,3.12,.035,4.28,col,0,.85,1.52);
+ lane.rotation.x=-.18;
+
  for(const side of [-1,1]){
-  const rail=box(g,.16,.74,4.65,metal,side*1.72,1.05,1.52);rail.rotation.x=-.18;
-  box(g,.07,.14,4.48,col,side*1.62,1.44,1.52);
+  const rail=box(group,.16,.74,4.65,metal,side*1.72,1.05,1.52);
+  rail.rotation.x=-.18;
+  box(group,.07,.14,4.48,col,side*1.62,1.44,1.52);
  }
- box(g,3.65,.18,2.2,dark,0,.24,-2.15);
- box(g,3.65,.18,.18,col,0,.8,-3.2);
- box(g,.18,.95,2.28,metal,-1.75,.75,-2.15);
- box(g,.18,.95,2.28,metal,1.75,.75,-2.15);
- box(g,3.55,.14,.18,col,0,.74,-3.2);
+
+ box(group,3.65,.18,2.2,dark,0,.24,-2.15);
+ box(group,3.65,.18,.18,col,0,.8,-3.2);
+ box(group,.18,.95,2.28,metal,-1.75,.75,-2.15);
+ box(group,.18,.95,2.28,metal,1.75,.75,-2.15);
+ box(group,3.55,.14,.18,col,0,.74,-3.2);
+
  chutes.push({x,z:chuteZ,w:3.45,color:i});
 }
 
@@ -171,64 +203,89 @@ function createBlock(color,x,y,z,velocity){
  const mesh=new THREE.Mesh(blockGeo,blockMats[color]);
  mesh.position.set(x,y,z);
  mesh.rotation.set(Math.random()*6,Math.random()*6,Math.random()*6);
- mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);
- blocks.push({mesh,color,vel:velocity?velocity.clone():new THREE.Vector3((Math.random()-.5)*1.4,0,(Math.random()-.5)*1.4),
-  spin:new THREE.Vector3((Math.random()-.5)*5,(Math.random()-.5)*5,(Math.random()-.5)*5),r:.39,
-  chute:null,caught:0,wrongHandled:false,spawned:false});
+ mesh.castShadow=true;
+ mesh.receiveShadow=true;
+ scene.add(mesh);
+ blocks.push({
+  mesh,color,
+  vel:velocity?velocity.clone():new THREE.Vector3((Math.random()-.5)*1.4,0,(Math.random()-.5)*1.4),
+  spin:new THREE.Vector3((Math.random()-.5)*5,(Math.random()-.5)*5,(Math.random()-.5)*5),
+  r:.39,chute:null,caught:0,wrongHandled:false
+ });
 }
-function addBlocks(count,sky=false){
+function addBlocks(count,fromSky=false){
  for(let i=0;i<count&&blocks.length<1800;i++){
   const color=Math.floor(Math.random()*4);
-  if(sky){
-   // Penalty blocks rain down above the pile, spread across its footprint.
+  if(fromSky){
    createBlock(color,(Math.random()-.5)*10,18+Math.random()*14,(Math.random()-.5)*9,
     new THREE.Vector3((Math.random()-.5)*1.5,-Math.random()*1.5,(Math.random()-.5)*1.5));
-   blocks.at(-1).spawned=true;
   }else{
    createBlock(color,(Math.random()-.5)*8,.4+Math.random()*7,(Math.random()-.5)*7);
   }
  }
 }
+
 if(Array.isArray(save.blockColors)&&save.blockColors.length){
- for(const c of save.blockColors.slice(0,1800))
-  createBlock(Number.isInteger(c)&&c>=0&&c<4?c:Math.floor(Math.random()*4),(Math.random()-.5)*8,.4+Math.random()*7,(Math.random()-.5)*7,new THREE.Vector3());
+ for(const c of save.blockColors.slice(0,1800)){
+  createBlock(Number.isInteger(c)&&c>=0&&c<4?c:Math.floor(Math.random()*4),
+   (Math.random()-.5)*8,.4+Math.random()*7,(Math.random()-.5)*7,new THREE.Vector3());
+ }
 }else addBlocks(500);
 
+// First-person glove: cuff, palm, fingers, fingertip pads and thumb.
 scene.add(camera);
-const hand=new THREE.Group();camera.add(hand);
-const sleeveMat=material(0x344d68,.85),skinMat=material(0xb98260,.9);
-// Cuff, palm, thumb, four fingers, and fingertip joints give the first-person
-// hand a more recognizably hand-like silhouette than a simple square.
+const hand=new THREE.Group();
+camera.add(hand);
+const sleeveMat=material(0x344d68,.85);
+const skinMat=material(0xb98260,.9);
 box(hand,.31,.5,.32,sleeveMat,.42,-.39,-.53);
 const palm=new THREE.Mesh(new THREE.SphereGeometry(.19,16,12),skinMat);
-palm.scale.set(1.05,.8,.52);palm.position.set(.4,-.14,-.64);hand.add(palm);
+palm.scale.set(1.05,.8,.58);
+palm.position.set(.4,-.14,-.64);
+hand.add(palm);
 const fingerGeo=new THREE.CapsuleGeometry(.055,.18,4,8);
 for(let i=0;i<4;i++){
  const finger=new THREE.Mesh(fingerGeo,skinMat);
- finger.position.set(.27+i*.09,-.04,-.77);finger.rotation.z=-.12+i*.07;
+ finger.position.set(.27+i*.09,-.04,-.77);
+ finger.rotation.z=-.12+i*.07;
  hand.add(finger);
  const tip=new THREE.Mesh(new THREE.SphereGeometry(.055,10,8),skinMat);
- tip.position.set(.27+i*.09,-.135,-.77);hand.add(tip);
+ tip.position.set(.27+i*.09,-.135,-.77);
+ hand.add(tip);
 }
 const thumb=new THREE.Mesh(new THREE.CapsuleGeometry(.065,.17,4,8),skinMat);
-thumb.position.set(.22,-.18,-.61);thumb.rotation.z=-.85;hand.add(thumb);
-const carriedMeshes=[];
-for(let i=0;i<20;i++){const m=new THREE.Mesh(new THREE.BoxGeometry(.25,.25,.25),blockMats[0]);m.visible=false;hand.add(m);carriedMeshes.push(m);}
+thumb.position.set(.22,-.18,-.61);
+thumb.rotation.z=-.85;
+hand.add(thumb);
 
+const carriedMeshes=[];
+for(let i=0;i<20;i++){
+ const m=new THREE.Mesh(new THREE.BoxGeometry(.25,.25,.25),blockMats[0]);
+ m.visible=false;hand.add(m);carriedMeshes.push(m);
+}
 function updateHand(){
  for(let i=0;i<20;i++){
-  const m=carriedMeshes[i];m.visible=i<held.length;
-  if(i<held.length){m.material=blockMats[held[i].color];m.position.set(.05+(i%4)*.27,-.13-Math.floor(i/4)*.26,-.95);}
+  const m=carriedMeshes[i];
+  m.visible=i<held.length;
+  if(i<held.length){
+   m.material=blockMats[held[i].color];
+   m.position.set(.05+(i%4)*.27,-.13-Math.floor(i/4)*.26,-.95);
+  }
  }
 }
-function updateCamera(){camera.position.set(player.x,player.y,player.z);camera.rotation.set(player.pitch,player.yaw,0,"YXZ");}
-function getForward(){return new THREE.Vector3(0,0,-1).applyEuler(camera.rotation).normalize();}
-function getRay(){return new THREE.Ray(camera.position.clone(),getForward());}
-function toast(text){const e=document.querySelector("#toast");e.textContent=text;e.style.opacity=1;toastTimer=2.2;}
-function persist(){
- save.blockColors=blocks.map(b=>b.color);
- try{localStorage.setItem(KEY,JSON.stringify(save));}catch{}
- updateHud();
+function updateCamera(){
+ camera.position.set(player.x,player.y,player.z);
+ camera.rotation.set(player.pitch,player.yaw,0,"YXZ");
+}
+function forward(){
+ return new THREE.Vector3(0,0,-1).applyEuler(camera.rotation).normalize();
+}
+function ray(){
+ return new THREE.Ray(camera.position.clone(),forward());
+}
+function toast(text){
+ const e=document.querySelector("#toast");
+ e.textContent=text;e.style.opacity=1;toastTimer=2.2;
 }
 function updateHud(){
  document.querySelector("#pile").textContent=blocks.length;
@@ -237,124 +294,151 @@ function updateHud(){
  document.querySelector("#carrying").textContent=held.length;
  document.querySelector("#capacity").textContent=save.capacity;
 }
+function persist(){
+ save.blockColors=blocks.map(b=>b.color);
+ try{localStorage.setItem(KEY,JSON.stringify(save));}catch{}
+ updateHud();
+}
+
 function pickUp(){
  if(held.length>=save.capacity){toast("Your hands are full.");return;}
- const r=getRay(),max=save.upgrades.gloves?7:save.upgrades.magnet?6:4.2;
+ const r=ray(),max=save.upgrades.gloves?7:save.upgrades.magnet?6:4.2;
  let target=null,best=Infinity;
  for(const b of blocks){
   if(b.chute)continue;
   const along=b.mesh.position.clone().sub(camera.position).dot(r.direction);
   if(along<0||along>max)continue;
-  const close=camera.position.clone().addScaledVector(r.direction,along);
-  const side=b.mesh.position.distanceTo(close);
+  const closest=camera.position.clone().addScaledVector(r.direction,along);
+  const side=b.mesh.position.distanceTo(closest);
   if(side<.8&&along<best){target=b;best=along;}
  }
  if(!target){toast("Aim at a nearby block and right-click.");return;}
  const limit=save.upgrades.multi?Math.min(3,save.capacity-held.length):1;
  const found=blocks.filter(b=>!b.chute&&b.mesh.position.distanceTo(target.mesh.position)<1.55)
-  .sort((a,b)=>a.mesh.position.distanceTo(target.mesh.position)-b.mesh.position.distanceTo(target.mesh.position)).slice(0,limit);
- for(const b of found){const i=blocks.indexOf(b);if(i>=0){blocks.splice(i,1);held.push(b);}}
+  .sort((a,b)=>a.mesh.position.distanceTo(target.mesh.position)-b.mesh.position.distanceTo(target.mesh.position))
+  .slice(0,limit);
+ for(const b of found){
+  const i=blocks.indexOf(b);
+  if(i>=0){blocks.splice(i,1);held.push(b);}
+ }
  updateHand();persist();
 }
-function getAimedChute(){
- const r=getRay();let best=null,bestT=Infinity;
+function aimedChute(){
+ const r=ray();let found=null,nearest=Infinity;
  for(const c of chutes){
   const center=new THREE.Vector3(c.x,.9,c.z+.5);
-  const t=center.clone().sub(r.origin).dot(r.direction);if(t<0)continue;
+  const t=center.clone().sub(r.origin).dot(r.direction);
+  if(t<0)continue;
   const p=r.origin.clone().addScaledVector(r.direction,t);
-  if(Math.abs(p.x-c.x)<1.8&&p.z>c.z-3.5&&p.z<c.z+4&&t<bestT){best=c;bestT=t;}
+  if(Math.abs(p.x-c.x)<1.8&&p.z>c.z-3.5&&p.z<c.z+4&&t<nearest){found=c;nearest=t;}
  }
- return best;
+ return found;
 }
-function throwHeld(forceTnt=false,aimingChute=null){
+function throwHeld(explosive=false,intoChute=null){
  if(!held.length){toast("Right-click to pick up blocks.");return;}
- const direction=getForward();
+ const dir=forward();
  const power=(save.upgrades.dino?1.45:1)*(save.upgrades.superThrow?1.45:1);
- const origin=camera.position.clone().addScaledVector(direction,.9);
- const list=held.splice(0);
- list.forEach((b,i)=>{
-  b.mesh.position.copy(origin).add(new THREE.Vector3((i-(list.length-1)/2)*.2,0,0));
-  b.vel.copy(direction).multiplyScalar(aimingChute?13:16).multiplyScalar(power);
-  b.vel.y+=aimingChute?1.3:2.1;
+ const origin=camera.position.clone().addScaledVector(dir,.9);
+ const thrown=held.splice(0);
+ thrown.forEach((b,i)=>{
+  b.mesh.position.copy(origin).add(new THREE.Vector3((i-(thrown.length-1)/2)*.2,0,0));
+  b.vel.copy(dir).multiplyScalar(intoChute?13:16).multiplyScalar(power);
+  b.vel.y+=intoChute?1.3:2.1;
   b.spin.set((Math.random()-.5)*13,(Math.random()-.5)*13,(Math.random()-.5)*13);
-  b.chute=aimingChute;b.caught=0;b.wrongHandled=false;b.spawned=false;
+  b.chute=intoChute;b.caught=0;b.wrongHandled=false;
   blocks.push(b);
  });
  updateHand();
- if(forceTnt&&save.upgrades.tnt){
-  const pos=origin.clone().addScaledVector(direction,4);
-  setTimeout(()=>explode(pos),650);toast("TNT block thrown!");
- }else toast(aimingChute?`Block thrown toward ${COLORS[aimingChute.color].name} chute`:"Block thrown!");
+ if(explosive&&save.upgrades.tnt){
+  const at=origin.clone().addScaledVector(dir,4);
+  setTimeout(()=>explode(at),650);
+  toast("TNT block thrown!");
+ }else toast(intoChute?`Thrown toward ${COLORS[intoChute.color].name} chute`:"Block thrown!");
  persist();
 }
 function action(){
  if(!held.length){toast("Right-click to pick up blocks.");return;}
- throwHeld(false,getAimedChute());
+ throwHeld(false,aimedChute());
 }
 function explode(pos){
  for(const b of blocks){
   const d=b.mesh.position.clone().sub(pos),dist=d.length();
-  if(dist<5){const force=(1-dist/5)*13;d.normalize();b.vel.addScaledVector(d,force);b.vel.y+=force*.4;b.chute=null;}
+  if(dist<5){
+   const force=(1-dist/5)*13;
+   d.normalize();b.vel.addScaledVector(d,force);b.vel.y+=force*.4;b.chute=null;
+  }
  }
- const light=new THREE.PointLight(0xff9c3b,25,13,2);light.position.copy(pos);scene.add(light);setTimeout(()=>scene.remove(light),180);
+ const light=new THREE.PointLight(0xff9c3b,25,13,2);
+ light.position.copy(pos);scene.add(light);setTimeout(()=>scene.remove(light),180);
 }
-function deleteBlock(b){
+function removeBlock(b){
  const i=blocks.indexOf(b);if(i>=0)blocks.splice(i,1);
  scene.remove(b.mesh);
 }
-function wrongPenalty(b){
+function penalty(b){
  if(b.wrongHandled)return;
- b.wrongHandled=true;b.chute=null;b.vel.z=4.5;b.vel.y=3.5;
+ b.wrongHandled=true;b.chute=null;
+ b.vel.z=4.5;b.vel.y=3.5;
  const amount=save.upgrades.shield?20:45;
  addBlocks(amount,true);
  toast(`Wrong color! ${amount} blocks raining onto the pile!`);
 }
-function updateChuteCollision(b,dt){
+function updateChute(b,dt){
  const c=b.chute;if(!c)return false;
  const p=b.mesh.position,dx=p.x-c.x,dz=p.z-c.z;
  const inRamp=Math.abs(dx)<1.57&&dz>-.65&&dz<4.05;
  if(inRamp){
-  // Collision with sloping chute floor; gravity then accelerates the block downhill.
   const floorY=.88+(dz-1.5)*.18;
   if(p.y-b.r<floorY){
-   p.y=floorY+b.r;if(b.vel.y<0)b.vel.y=0;
-   b.vel.z-=4.0*dt;b.vel.x*=.96;
+   p.y=floorY+b.r;
+   if(b.vel.y<0)b.vel.y=0;
+   b.vel.z-=4*dt;b.vel.x*=.96;
   }
-  // Left and right collision rails.
   if(Math.abs(dx)>1.37){
    p.x=c.x+Math.sign(dx)*1.37;b.vel.x=-b.vel.x*.28;
   }
  }
- // Catch bin floor and side walls.
  const inBin=Math.abs(dx)<1.62&&dz<-.72&&dz>-3.35;
  if(inBin){
-  const binFloor=.35;
-  if(p.y-b.r<binFloor){p.y=binFloor+b.r;if(b.vel.y<0)b.vel.y*=-.12;b.vel.z*=.84;}
-  if(Math.abs(dx)>1.48){p.x=c.x+Math.sign(dx)*1.48;b.vel.x*=-.2;}
+  if(p.y-b.r<.35){
+   p.y=.35+b.r;
+   if(b.vel.y<0)b.vel.y*=-.12;
+   b.vel.z*=.84;
+  }
+  if(Math.abs(dx)>1.48){
+   p.x=c.x+Math.sign(dx)*1.48;b.vel.x*=-.2;
+  }
   if(b.color===c.color){
    b.caught+=dt;
    if(b.caught>.35){
     save.score++;save.coins+=save.upgrades.coinBoost?2:1;
-    deleteBlock(b);persist();toast(`Correctly sorted! +${save.upgrades.coinBoost?2:1} coins`);return true;
+    removeBlock(b);persist();toast("Correctly sorted!");
+    return true;
    }
-  }else if(Math.abs(b.vel.z)>1.3||!b.wrongHandled)wrongPenalty(b);
+  }else if(Math.abs(b.vel.z)>1.3||!b.wrongHandled){
+   penalty(b);
+  }
  }
- // Back wall at the end of the collection bin.
- if(Math.abs(dx)<1.8&&dz< -3.05&&p.y<1.7){p.z=c.z-3.05+b.r;b.vel.z=Math.abs(b.vel.z)*.15;}
- // If it rolls out of the chute, it becomes a regular block again.
+ if(Math.abs(dx)<1.8&&dz< -3.05&&p.y<1.7){
+  p.z=c.z-3.05+b.r;b.vel.z=Math.abs(b.vel.z)*.15;
+ }
  if(dz>5||dz< -5||Math.abs(dx)>2.4){b.chute=null;b.caught=0;}
  return false;
 }
 
-// Custom physics: gravity, impulses and overlap separation for block-block
-// collisions, floor and boundaries, plus ramp/side/bin chute collisions.
+// Approximate rigid-block collisions: separate overlapping blocks and apply
+// a bounce impulse, alongside gravity, friction, floor, walls and chute surfaces.
 function physics(dt){
- const timeScale=save.upgrades.slowTime?.58:1;dt*=timeScale;
+ if(save.upgrades.slowTime)dt*=.58;
  for(let i=0;i<blocks.length;i++){
   const b=blocks[i],p=b.mesh.position;
-  b.vel.y-=15.5*dt;p.addScaledVector(b.vel,dt);
-  b.mesh.rotation.x+=b.spin.x*dt;b.mesh.rotation.y+=b.spin.y*dt;b.mesh.rotation.z+=b.spin.z*dt;
-  if(updateChuteCollision(b,dt))continue;
+  b.vel.y-=15.5*dt;
+  p.addScaledVector(b.vel,dt);
+  b.mesh.rotation.x+=b.spin.x*dt;
+  b.mesh.rotation.y+=b.spin.y*dt;
+  b.mesh.rotation.z+=b.spin.z*dt;
+  if(updateChute(b,dt))continue;
+
   if(p.y-b.r<.14){
    p.y=.14+b.r;
    if(b.vel.y<0)b.vel.y*=save.upgrades.bouncy?.58:.2;
@@ -366,21 +450,17 @@ function physics(dt){
   if(p.z< -12.5+b.r){p.z=-12.5+b.r;b.vel.z=Math.abs(b.vel.z)*.3;}
   if(p.z>12.5-b.r){p.z=12.5-b.r;b.vel.z=-Math.abs(b.vel.z)*.3;}
 
-  // Collision against nearby blocks using overlapping spheres around the cubes.
-  // Push both blocks apart and exchange momentum so they visibly bounce apart.
-  const start=Math.max(0,i-70);
-  for(let j=start;j<i;j++){
+  // Pairwise nearby block collisions.
+  for(let j=Math.max(0,i-70);j<i;j++){
    const a=blocks[j],q=a.mesh.position;
    const dx=p.x-q.x,dy=p.y-q.y,dz=p.z-q.z;
    if(Math.abs(dx)>.82||Math.abs(dy)>.82||Math.abs(dz)>.82)continue;
    const distSq=dx*dx+dy*dy+dz*dz,min=.69;
    if(distSq>0&&distSq<min*min){
-    const dist=Math.sqrt(distSq),nx=dx/dist,ny=dy/dist,nz=dz/dist;
-    const overlap=min-dist;
+    const dist=Math.sqrt(distSq),nx=dx/dist,ny=dy/dist,nz=dz/dist,overlap=min-dist;
     p.x+=nx*overlap*.52;p.y+=ny*overlap*.52;p.z+=nz*overlap*.52;
     q.x-=nx*overlap*.48;q.y-=ny*overlap*.48;q.z-=nz*overlap*.48;
-    const rvx=b.vel.x-a.vel.x,rvy=b.vel.y-a.vel.y,rvz=b.vel.z-a.vel.z;
-    const along=rvx*nx+rvy*ny+rvz*nz;
+    const along=(b.vel.x-a.vel.x)*nx+(b.vel.y-a.vel.y)*ny+(b.vel.z-a.vel.z)*nz;
     if(along<0){
      const impulse=-1.05*along*.5;
      b.vel.x+=nx*impulse;b.vel.y+=ny*impulse;b.vel.z+=nz*impulse;
@@ -392,9 +472,8 @@ function physics(dt){
   b.spin.multiplyScalar(Math.pow(.998,dt*60));
  }
 }
-
 function movePlayer(dt){
- const f=getForward();f.y=0;f.normalize();
+ const f=forward();f.y=0;f.normalize();
  const right=new THREE.Vector3().crossVectors(f,new THREE.Vector3(0,1,0)).normalize();
  const m=new THREE.Vector3();
  if(keys.KeyW)m.add(f);if(keys.KeyS)m.sub(f);if(keys.KeyD)m.add(right);if(keys.KeyA)m.sub(right);
@@ -407,12 +486,14 @@ function movePlayer(dt){
  if(player.y<1.7){player.y=1.7;player.vy=0;player.onGround=true;}
  updateCamera();
 }
+
 function renderShop(){
  const root=document.querySelector("#shopItems");root.replaceChildren();
  for(const u of upgrades){
   const isCarry=u.id==="carry",bought=!isCarry&&!!save.upgrades[u.id];
   const cost=isCarry?15:u.cost,maxed=isCarry?save.capacity>=20:bought;
-  const btn=document.createElement("button");btn.disabled=maxed||save.coins<cost;
+  const btn=document.createElement("button");
+  btn.disabled=maxed||save.coins<cost;
   btn.innerHTML=`${u.name} — ${cost} coins${maxed?" ✓":""}<br><small>${isCarry?`Capacity ${save.capacity}/20`:u.desc}</small>`;
   btn.onclick=()=>{
    if(isCarry&&save.capacity<20&&save.coins>=15){save.coins-=15;save.capacity++;}
@@ -422,44 +503,55 @@ function renderShop(){
   root.appendChild(btn);
  }
 }
-function showShop(){
+function openShop(){
+ document.exitPointerLock?.();
+ gameActive=false;
  document.querySelector("#menu").style.display="none";
  document.querySelector("#shop").style.display="block";
  renderShop();
 }
-function hideShop(){document.querySelector("#shop").style.display="none";}
-document.querySelector("#shopBtn").onclick=showShop;
-document.querySelector("#menuShopBtn").onclick=showShop;
-document.querySelector("#closeShop").onclick=hideShop;
+function closeShop(){document.querySelector("#shop").style.display="none";}
+document.querySelector("#shopBtn").onclick=openShop;
+document.querySelector("#menuShopBtn").onclick=openShop;
+document.querySelector("#closeShop").onclick=closeShop;
 
 document.querySelector("#playBtn").onclick=()=>{
- hideShop();gameActive=true;
- if(renderer.domElement.requestPointerLock)renderer.domElement.requestPointerLock();
- else document.querySelector("#menu").style.display="none";
+ closeShop();
+ gameActive=true;
+ document.querySelector("#menu").style.display="none";
+ document.querySelector("#resumeBtn").style.display="none";
+ try{
+  const result=renderer.domElement.requestPointerLock?.();
+  if(result&&typeof result.catch==="function")result.catch(()=>{});
+ }catch{}
+};
+document.querySelector("#resumeBtn").onclick=()=>{
+ closeShop();gameActive=true;document.querySelector("#menu").style.display="none";
+ try{renderer.domElement.requestPointerLock?.();}catch{}
 };
 document.querySelector("#menuBtn").onclick=()=>{
- gameActive=false;hideShop();document.exitPointerLock?.();
+ gameActive=false;closeShop();document.exitPointerLock?.();
  document.querySelector("#menu").style.display="grid";
  document.querySelector("#resumeBtn").style.display="inline-block";
 };
-document.querySelector("#resumeBtn").onclick=()=>{
- gameActive=true;document.querySelector("#menu").style.display="none";
- renderer.domElement.requestPointerLock?.();
-};
+
 document.addEventListener("pointerlockchange",()=>{
  locked=document.pointerLockElement===renderer.domElement;
- if(!locked&&gameActive){
-  // Esc pauses/unlocks but does not hijack the shop.
-  gameActive=false;
-  document.querySelector("#menu").style.display="grid";
-  document.querySelector("#resumeBtn").style.display="inline-block";
+ // Do not pause the game just because pointer lock was denied or Esc was pressed.
+});
+renderer.domElement.addEventListener("click",()=>{
+ if(gameActive&&!locked){
+  try{
+   const result=renderer.domElement.requestPointerLock?.();
+   if(result&&typeof result.catch==="function")result.catch(()=>{});
+  }catch{}
  }
 });
 document.addEventListener("keydown",e=>{
  keys[e.code]=true;
  if(e.code==="KeyE"){
-  if(document.querySelector("#shop").style.display==="block")hideShop();
-  else showShop();
+  if(document.querySelector("#shop").style.display==="block")closeShop();
+  else openShop();
  }
  if(e.code==="KeyF"&&save.upgrades.tnt)throwHeld(true,null);
  if(e.code==="Space"&&player.onGround&&save.upgrades.hover){player.vy=8;player.onGround=false;}
@@ -468,35 +560,64 @@ document.addEventListener("keyup",e=>keys[e.code]=false);
 
 renderer.domElement.addEventListener("contextmenu",e=>e.preventDefault());
 renderer.domElement.addEventListener("mousedown",e=>{
- if(!locked||!gameActive)return;
+ if(!gameActive)return;
  if(e.button===2){e.preventDefault();pickUp();}
  if(e.button===0)action();
 });
 renderer.domElement.addEventListener("mousemove",e=>{
- if(!locked||!gameActive)return;
- player.yaw-=e.movementX*.0021;player.pitch-=e.movementY*.0021;
- player.pitch=THREE.MathUtils.clamp(player.pitch,-1.42,1.42);updateCamera();
+ if(!gameActive)return;
+ if(locked){
+  player.yaw-=e.movementX*.0021;
+  player.pitch-=e.movementY*.0021;
+ }else if(e.buttons===1){
+  player.yaw-=e.movementX*.003;
+  player.pitch-=e.movementY*.003;
+ }
+ player.pitch=THREE.MathUtils.clamp(player.pitch,-1.42,1.42);
+ updateCamera();
 });
 document.querySelector("#resetBtn").onclick=()=>{
  if(confirm("Erase saved progress and restart?")){localStorage.removeItem(KEY);location.reload();}
 };
+
 addEventListener("resize",()=>{
- camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
 });
 
 function animate(){
  requestAnimationFrame(animate);
  const dt=Math.min(clock.getDelta(),.03);
- if(gameActive&&locked)movePlayer(dt);
+ if(gameActive)movePlayer(dt);
  physics(dt);
  for(let i=0;i<held.length;i++){
-  const m=carriedMeshes[i];if(m.visible){m.rotation.x+=dt*.8;m.rotation.y+=dt;}
+  const m=carriedMeshes[i];
+  if(m.visible){m.rotation.x+=dt*.8;m.rotation.y+=dt;}
  }
- if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)document.querySelector("#toast").style.opacity=0;}
- saveTimer+=dt;if(saveTimer>8){saveTimer=0;persist();}
+ if(toastTimer>0){
+  toastTimer-=dt;
+  if(toastTimer<=0)document.querySelector("#toast").style.opacity=0;
+ }
+ saveTimer+=dt;
+ if(saveTimer>8){saveTimer=0;persist();}
  renderer.render(scene,camera);
 }
-updateHud();updateHand();renderShop();updateCamera();animate();
+
+updateHud();
+updateHand();
+renderShop();
+updateCamera();
+animate();
+
+// Show any startup errors on-page instead of leaving a silent black screen.
+} catch(error) {
+ console.error(error);
+ const message=document.createElement("pre");
+ message.style.cssText="position:fixed;inset:12px;z-index:99;overflow:auto;padding:16px;background:#250f14;color:#fff;border:1px solid #ff7777;border-radius:10px;white-space:pre-wrap";
+ message.textContent="Game startup error:\n"+(error?.stack||error);
+ document.body.appendChild(message);
+}
 </script>
 </body>
 </html>
