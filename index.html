@@ -2,226 +2,322 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Block Hill</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3D Block Hill</title>
 <style>
-  * { box-sizing: border-box }
-  body { margin: 0; overflow: hidden; background: #111827; color: white;
-    font: 15px system-ui, sans-serif }
-  canvas { display:block; width:100vw; height:100vh; cursor: crosshair }
-  #hud { position:fixed; top:12px; left:12px; z-index:2; display:flex;
-    gap:8px; flex-wrap:wrap; align-items:center; max-width:calc(100vw - 24px) }
-  .pill, button { background:#172033eF; border:1px solid #ffffff2b; color:white;
-    border-radius:10px; padding:9px 12px; box-shadow:0 4px 16px #0005 }
-  button { cursor:pointer; font-weight:700 }
-  button:hover { background:#293753 }
-  #shop { position:fixed; top:68px; left:12px; z-index:2; display:none;
-    padding:12px; background:#101827ee; border:1px solid #ffffff2b; border-radius:12px;
-    width:min(330px, calc(100vw - 24px)); box-shadow:0 8px 30px #0008 }
+  * { box-sizing:border-box }
+  body { margin:0; overflow:hidden; background:#9ac9e8; color:white;
+    font:14px system-ui,sans-serif }
+  canvas { display:block }
+  #hud { position:fixed;z-index:2;top:12px;left:12px;display:flex;gap:8px;
+    flex-wrap:wrap;max-width:calc(100vw - 24px) }
+  .pill,button { border:1px solid #ffffff40;border-radius:10px;padding:9px 12px;
+    color:#fff;background:#102033df;box-shadow:0 4px 16px #0004 }
+  button { cursor:pointer;font-weight:bold }
+  button:hover { background:#263e59 }
+  button:disabled { opacity:.45;cursor:not-allowed }
+  #shop { display:none;position:fixed;z-index:3;top:65px;left:12px;width:min(330px,calc(100vw - 24px));
+    padding:12px;background:#101827ed;border:1px solid #ffffff40;border-radius:12px }
   #shop h3 { margin:0 0 8px }
-  #shop button { display:block; width:100%; margin:7px 0; text-align:left }
-  #help { position:fixed; bottom:12px; left:12px; padding:9px 12px;
-    border-radius:10px; background:#101827d9; color:#dbeafe; max-width:calc(100vw - 24px) }
-  #toast { position:fixed; top:50%; left:50%; transform:translate(-50%,-50%);
-    padding:12px 18px; border-radius:12px; background:#101827ed; font-weight:800;
-    pointer-events:none; opacity:0; transition:opacity .2s }
+  #shop button { display:block;width:100%;text-align:left;margin:7px 0 }
+  #help { position:fixed;bottom:12px;left:12px;z-index:2;background:#101827df;
+    padding:9px 12px;border-radius:10px;max-width:calc(100vw - 24px) }
+  #toast { position:fixed;z-index:4;top:50%;left:50%;transform:translate(-50%,-50%);
+    background:#101827ed;padding:12px 18px;border-radius:12px;font-weight:bold;
+    opacity:0;pointer-events:none;transition:opacity .2s }
+  #loading { position:fixed;inset:0;display:grid;place-items:center;background:#162336;
+    z-index:10;font-size:20px }
 </style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"}}
+</script>
 </head>
 <body>
+<div id="loading">Loading 3D Block Hill…</div>
 <div id="hud">
   <div class="pill">🧱 Pile: <b id="pile">500</b></div>
-  <div class="pill">⭐ Score: <b id="score">0</b></div>
+  <div class="pill">⭐ Sorted: <b id="score">0</b></div>
   <div class="pill">🪙 Coins: <b id="coins">0</b></div>
   <div class="pill">👐 Carrying: <b id="carrying">0</b>/<span id="capacity">1</span></div>
-  <button id="shopBtn">🛒 Upgrade shop</button>
-  <button id="resetBtn" title="Erase saved progress">↻ Reset</button>
+  <button id="shopBtn">🛒 Upgrades</button>
+  <button id="resetBtn">↻ Reset</button>
 </div>
 <div id="shop">
   <h3>Upgrade shop</h3>
   <button id="dinoBtn">🦖 Dinomight — 100 coins<br><small>Throw blocks farther</small></button>
-  <button id="carryBtn">📦 Carry +1 — 15 coins<br><small>Capacity: <span id="shopCapacity">1</span>/20</small></button>
-  <small>Coins are earned by sorting blocks. Upgrades save automatically.</small>
+  <button id="carryBtn">📦 Carry +1 — 15 coins<br><small>Capacity <span id="shopCapacity">1</span>/20</small></button>
+  <small>Sort blocks correctly to earn coins. Progress saves in this browser.</small>
 </div>
-<div id="help">Right-click: pick up nearby blocks · Left-click: throw · Sort blocks into matching chutes · Press <b>E</b> to toggle shop</div>
+<div id="help">Right-click: pick up · Left-click chute: sort · Left-click elsewhere: throw · Drag: rotate camera · Scroll: zoom · E: shop</div>
 <div id="toast"></div>
-<canvas id="game"></canvas>
 
-<script>
-(() => {
-  const canvas = document.querySelector("#game"), ctx = canvas.getContext("2d");
-  const colors = [
-    { name:"Red", hex:"#f04444" }, { name:"Blue", hex:"#3988ff" },
-    { name:"Yellow", hex:"#f6c744" }, { name:"Green", hex:"#37c978" }
-  ];
-  const KEY = "blockHillSaveV1";
-  const defaults = { blocks:[], score:0, coins:0, capacity:1, dino:false };
-  let save;
-  try { save = {...defaults, ...JSON.parse(localStorage.getItem(KEY) || "{}")}; }
-  catch { save = {...defaults}; }
-  let W=innerWidth, H=innerHeight, dpr=1, blocks=save.blocks;
-  let held=[], mouse={x:W/2,y:H/2}, last=performance.now(), toastTime=0;
-  const groundY = () => H - 82;
-  const gravity = 1200, size=22;
+<script type="module">
+import * as THREE from "three";
 
-  function persist() {
-    save.blocks=blocks; localStorage.setItem(KEY, JSON.stringify(save));
-    updateHud();
-  }
-  function updateHud() {
-    document.querySelector("#pile").textContent=blocks.length;
-    document.querySelector("#score").textContent=save.score;
-    document.querySelector("#coins").textContent=save.coins;
-    document.querySelector("#carrying").textContent=held.length;
-    document.querySelector("#capacity").textContent=save.capacity
-1000
-;
-    document.querySelector("#shopCapacity").textContent=save.capacity;
-    document.querySelector("#dinoBtn").disabled=save.dino || save.coins<100;
-    document.querySelector("#carryBtn").disabled=save.capacity>=20 || save.coins<15;
-    document.querySelector("#dinoBtn").style.opacity=save.dino?".5":"1";
-    document.querySelector("#carryBtn").style.opacity=save.capacity>=20?".5":"1";
-  }
-  function toast(text) {
-    const el=document.querySelector("#toast"); el.textContent=text; el.style.opacity=1;
-    toastTime=1.8;
-  }
-  function addBlock(x,y,color=Math.floor(Math.random()*colors.length)) {
-    blocks.push({x,y,vx:(Math.random()-.5)*160,vy:-Math.random()*100,
-      r:size/2,color,angle:Math.random()*6.28,spin:(Math.random()-.5)*5});
-  }
-  function addMany(n) {
-    for(let i=0;i<n;i++) {
-      let col=Math.floor(Math.random()*colors.length);
-      addBlock(W*.35 + Math.random()*W*.3, groundY()-120-Math.random()*260, col);
-    }
-  }
-  if(!blocks.length) addMany(500);
+const COLORS=[
+  {name:"Red",hex:0xef4444},{name:"Blue",hex:0x3988ff},
+  {name:"Yellow",hex:0xf4c542},{name:"Green",hex:0x31c878}
+];
+const SAVE_KEY="blockHill3DSaveV1";
+const defaults={score:0,coins:0,capacity:1,dino:false,blockColors:null};
+let save;
+try { save={...defaults,...JSON.parse(localStorage.getItem(SAVE_KEY)||"{}")}; }
+catch { save={...defaults}; }
 
-  function resize() {
-    W=innerWidth; H=innerHeight; dpr=Math.min(devicePixelRatio||1,2);
-    canvas.width=W*dpr; canvas.height=H*dpr;
-    ctx.setTransform(dpr,0,0,dpr,0,0);
-  }
-  addEventListener("resize",resize); resize();
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x9bc9e7);
+scene.fog=new THREE.Fog(0x9bc9e7,38,100);
+const camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,250);
+camera.position.set(0,20,32);
 
-  function chutes() {
-    const gap=Math.min(115,(W-30)/4), all=gap*4, start=(W-all)/2;
-    return colors.map((c,i)=>({x:start+i*gap,y:groundY()+18,w:gap-8,h:54,color:c}));
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.15;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xd8efff,0x52603c,2.0));
+const sun=new THREE.DirectionalLight(0xffedcf,3.1);
+sun.position.set(-14,27,16); sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-28; sun.shadow.camera.right=28;
+sun.shadow.camera.top=28; sun.shadow.camera.bottom=-28;
+sun.shadow.bias=-0.0003;
+scene.add(sun);
+
+const groundMat=new THREE.MeshStandardMaterial({color:0x547e48,roughness:1});
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(100,100),groundMat);
+ground.rotation.x=-Math.PI/2;ground.position.y=-.5;ground.receiveShadow=true;scene.add(ground);
+
+const platform=new THREE.Mesh(
+  new THREE.BoxGeometry(23,.7,20),
+  new THREE.MeshStandardMaterial({color:0x826746,roughness:.95})
+);
+platform.position.set(0,-.2,0);platform.receiveShadow=true;platform.castShadow=true;scene.add(platform);
+
+const blockGeo=new THREE.BoxGeometry(.72,.72,.72);
+const blockMats=COLORS.map(c=>new THREE.MeshStandardMaterial({
+  color:c.hex,roughness:.55,metalness:.02
+}));
+const blocks=[],held=[];
+const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();
+const clock=new THREE.Clock();
+const gravity=18, maxBlocks=1500;
+let toastTimer=0,dragging=false,dragStart={x:0,y:0},rotY=0,rotX=.36;
+let camDist=37;
+
+function persist(){
+  save.blockColors=blocks.map(b=>b.color);
+  try {localStorage.setItem(SAVE_KEY,JSON.stringify(save));} catch {}
+  updateHud();
+}
+function updateHud(){
+  document.querySelector("#pile").textContent=blocks.length;
+  document.querySelector("#score").textContent=save.score;
+  document.querySelector("#coins").textContent=save.coins;
+  document.querySelector("#carrying").textContent=held.length;
+  document.querySelector("#capacity").textContent=save.capacity;
+  document.querySelector("#shopCapacity").textContent=save.capacity;
+  const d=document.querySelector("#dinoBtn"),c=document.querySelector("#carryBtn");
+  d.disabled=save.dino||save.coins<100;c.disabled=save.capacity>=20||save.coins<15;
+}
+function toast(text){
+  const e=document.querySelector("#toast");e.textContent=text;e.style.opacity=1;toastTimer=2;
+}
+function makeBlock(color,x,y,z,vel){
+  const mesh=new THREE.Mesh(blockGeo,blockMats[color]);
+  mesh.castShadow=true;mesh.receiveShadow=true;
+  mesh.position.set(x,y,z);
+  mesh.rotation.set(Math.random()*6,Math.random()*6,Math.random()*6);
+  scene.add(mesh);
+  const v=vel||new THREE.Vector3((Math.random()-.5)*2,Math.random()*1.5,(Math.random()-.5)*2);
+  blocks.push({mesh,color,vel:v,spin:new THREE.Vector3((Math.random()-.5)*2,(Math.random()-.5)*2,(Math.random()-.5)*2)});
+  return blocks.at(-1);
+}
+function addBlocks(n){
+  for(let i=0;i<n&&blocks.length<maxBlocks;i++){
+    const color=Math.floor(Math.random()*4);
+    makeBlock(color,(Math.random()-.5)*9,1+Math.random()*8,(Math.random()-.5)*7);
   }
-  function drawBackground() {
-    const sky=ctx.createLinearGradient(0,0,0,H);
-    sky.addColorStop(0,"#172554"); sky.addColorStop(.65,"#315b87"); sky.addColorStop(1,"#314b3c");
-    ctx.fillStyle=sky; ctx.fillRect(0,0,W,H);
-    const sun=ctx.createRadialGradient(W*.78,H*.18,5,W*.78,H*.18,150);
-    sun.addColorStop(0,"#fff9d5aa"); sun.addColorStop(1,"#fff9d500");
-    ctx.fillStyle=sun; ctx.fillRect(0,0,W,H);
-    ctx.fillStyle="#263a35"; ctx.fillRect(0,groundY()+48,W,H);
-    ctx.fillStyle="#426a46"; ctx.fillRect(0,groundY()+42,W,8);
+}
+if(Array.isArray(save.blockColors)&&save.blockColors.length){
+  for(const c of save.blockColors.slice(0,maxBlocks))
+    makeBlock(Number.isInteger(c)&&c>=0&&c<4?c:Math.floor(Math.random()*4),
+      (Math.random()-.5)*9,1+Math.random()*8,(Math.random()-.5)*7,new THREE.Vector3(0,0,0));
+} else addBlocks(500);
+
+const chuteGroup=new THREE.Group();scene.add(chuteGroup);
+const chuteInfo=[];
+const chuteW=3.5, chuteGap=4.3, startX=-chuteGap*1.5;
+COLORS.forEach((c,i)=>{
+  const x=startX+i*chuteGap,z=-10;
+  const material=new THREE.MeshStandardMaterial({color:c.hex,roughness:.55,metalness:.1});
+  const base=new THREE.Mesh(new THREE.BoxGeometry(chuteW,.35,3.4),
+    new THREE.MeshStandardMaterial({color:0x263445,roughness:.7}));
+  base.position.set(x,.1,z);base.castShadow=true;base.receiveShadow=true;chuteGroup.add(base);
+  const rimMat=material;
+  for(const [px,pz,sx,sz] of [[x-chuteW/2,.62,.18,3.4],[x+chuteW/2,.62,.18,3.4],[x,.62,chuteW,.18]]){
+    const rail=new THREE.Mesh(new THREE.BoxGeometry(sx,1.05,sz),rimMat);
+    rail.position.set(px,.62,pz);rail.castShadow=true;chuteGroup.add(rail);
   }
-  function drawChutes() {
-    for(const c of chutes()) {
-      ctx.fillStyle="#101827"; ctx.fillRect(c.x,c.y,c.w,c.h);
-      ctx.fillStyle=c.color.hex; ctx.fillRect(c.x+5,c.y+5,c.w-10,9);
-      ctx.strokeStyle=c.color.hex; ctx.lineWidth=3; ctx.strokeRect(c.x,c.y,c.w,c.h);
-      ctx.fillStyle="white"; ctx.font="bold 12px system-ui"; ctx.textAlign="center";
-      ctx.fillText(c.color.name,c.x+c.w/2,c.y+c.h-9);
-    }
-  }
-  function render() {
-    drawBackground(); drawChutes();
-    // Soft pile shadow and lit blocks
-    for(const b of blocks) {
-      ctx.save(); ctx.translate(b.x,b.y); ctx.rotate(b.angle);
-      ctx.fillStyle="#0005"; ctx.fillRect(-b.r+3,-b.r+5,size,size);
-      ctx.fillStyle=colors[b.color].hex; ctx.fillRect(-b.r,-b.r,size,size);
-      ctx.fillStyle="#ffffff55"; ctx.fillRect(-b.r,-b.r,size,4);
-      ctx.fillStyle="#0003"; ctx.fillRect(b.r-4,-b.r,4,size);
-      ctx.restore();
-    }
-    held.forEach((b,i)=>{
-      const x=mouse.x+(i-(held.length-1)/2)*17, y=mouse.y-48-Math.floor(i/7)*17;
-      ctx.fillStyle=colors[b.color].hex; ctx.fillRect(x-9,y-9,18,18);
-      ctx.fillStyle="#fff8"; ctx.fillRect(x-9,y-9,18,3);
-    });
-    requestAnimationFrame(render);
-  }
-  function step(now) {
-    const dt=Math.min((now-last)/1000,.033); last=now;
-    const gy=groundY();
-    for(let i=0;i<blocks.length;i++) {
-      const b=blocks[i];
-      b.vy+=gravity*dt; b.x+=b.vx*dt; b.y+=b.vy*dt; b.angle+=b.spin*dt;
-      b.vx*=Math.pow(.985,dt*60);
-      if(b.x<b.r){b.x=b.r;b.vx=Math.abs(b.vx)*.45}
-      if(b.x>W-b.r){b.x=W-b.r;b.vx=-Math.abs(b.vx)*.45}
-      // Stable ground with simple block-to-block stacking
-      let floor=gy;
-      if(b.y+b.r>=gy){b.y=gy-b.r;b.vy=0;b.vx*=.78;b.spin*=.7}
-      // Neighbor collision creates a loose, jumbled heap
-      for(let j=0;j<i;j++) {
-        const a=blocks[j], dx=b.x-a.x, dy=b.y-a.y, dist=Math.hypot(dx,dy), min=size*.88;
-        if(dist>0 && dist<min) {
-          const nx=dx/dist, ny=dy/dist, overlap=min-dist;
-          b.x+=nx*overlap*.55; b.y+=ny*overlap*.55;
-          if(b.vy>0 && ny<-.25){b.vy=Math.min(b.vy,0);b.y=Math.min(b.y,a.y-size*.82)}
-          b.vx+=nx*12; a.vx-=nx*4;
-        }
-    
-b05
-  }
-      // Keep pile roughly in play area
-      if(b.y>H+200){b.y=gy-b.r;b.vy=0}
-    }
-    if(toastTime>0){toastTime-=dt;if(toastTime<=0)document.querySelector("#toast").style.opacity=0}
-    requestAnimationFrame(step);
-  }
-  function point(e){const r=canvas.getBoundingClientRect();mouse.x=e.clientX-r.left;mouse.y=e.clientY-r.top}
-  canvas.addEventListener("mousemove",point);
-  canvas.addEventListener("contextmenu",e=>e.preventDefault());
-  canvas.addEventListener("pointerdown",e=>{
-    point(e);
-    if(e.button===2) {
-      if(held.length>=save.capacity){toast("Your hands are full!");return}
-      let nearest=-1,dist=48;
-      blocks.forEach((b,i)=>{const d=Math.hypot(b.x-mouse.x,b.y-mouse.y);if(d<dist){dist=d;nearest=i}});
-      if(nearest>=0) held.push(blocks.splice(nearest,1)[0]);
-      else toast("Move closer to a block");
-      persist();
-    } else if(e.button===0 && held.length) {
-      const ch=chutes().find(c=>mouse.x>=c.x&&mouse.x<=c.x+c.w&&mouse.y>=c.y&&mouse.y<=c.y+c.h);
-      if(ch) {
-        const correct=held.filter(b=>b.color===colors.indexOf(ch.color));
-        const wrong=held.length-correct.length;
-        save.score+=correct.length; save.coins+=correct.length;
-        held=[];
-        if(wrong){addMany(40);toast(`Wrong chute! ${wrong} misplaced — 40 blocks added!`)}
-        else toast(`Great sorting! +${correct.length} coin${correct.length===1?"":"s"}`);
-      } else {
-        const power=save.dino?1.7:1;
-        held.forEach((b,i)=>{
-          b.x=mouse.x+(i-(held.length-1)/2)*15; b.y=mouse.y;
-          b.vx=(mouse.x-W/2)*1.4*power+(Math.random()-.5)*110;
-          b.vy=-430*power-Math.random()*100;
-          b.spin=(Math.random()-.5)*12; blocks.push(b);
-        });
-        held=[];
-      }
-      persist();
-    }
+  const label=new THREE.Mesh(new THREE.BoxGeometry(1.4,.45,.12),material);
+  label.position.set(x,1.45,-11.75);chuteGroup.add(label);
+  chuteInfo.push({x,z,w:chuteW+0.5,d:3.8,color:i,mesh:base});
+});
+
+function updateCamera(){
+  const target=new THREE.Vector3(0,2,0);
+  const cy=Math.cos(rotY),sy=Math.sin(rotY);
+  camera.position.set(target.x+Math.sin(rotY)*camDist,
+    target.y+Math.sin(rotX)*camDist,
+    target.z+Math.cos(rotY)*camDist);
+  camera.lookAt(target);
+}
+updateCamera();
+
+function projectPointer(event){
+  const r=renderer.domElement.getBoundingClientRect();
+  pointer.x=((event.clientX-r.left)/r.width)*2-1;
+  pointer.y=-((event.clientY-r.top)/r.height)*2+1;
+  raycaster.setFromCamera(pointer,camera);
+}
+function rayToGround(event){
+  projectPointer(event);
+  const plane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
+  const out=new THREE.Vector3();
+  return raycaster.ray.intersectPlane(plane,out)?out:null;
+}
+function nearestBlock(pos){
+  let best=-1,dist=2;
+  blocks.forEach((b,i)=>{
+    const d=b.mesh.position.distanceTo(pos);
+    if(d<dist){best=i;dist=d;}
   });
-  document.querySelector("#shopBtn").onclick=()=>{const s=document.querySelector("#shop");s.style.display=s.style.display==="block"?"none":"block"};
-  document.querySelector("#dinoBtn").onclick=()=>{
-    if(!save.dino&&save.coins>=100){save.coins-=100;save.dino=true;persist();toast("Dinomight unlocked!")}
-  };
-  document.querySelector("#carryBtn").onclick=()=>{
-    if(save.capacity<20&&save.coins>=15){save.coins-=15;save.capacity++;persist();toast("Carry capacity upgraded!")}
-  };
-  document.querySelector("#resetBtn").onclick=()=>{
-    if(confirm("Erase saved progress and start a new game?")){localStorage.removeItem(KEY);location.reload()}
-  };
-  addEventListener("keydown",e=>{if(e.key.toLowerCase()==="e")document.querySelector("#shopBtn").click()});
-  updateHud(); requestAnimationFrame(render); requestAnimationFrame(step);
-})();
+  return best;
+}
+function sortOrThrow(pos){
+  let chute=chuteInfo.find(c=>Math.abs(pos.x-c.x)<c.w/2&&Math.abs(pos.z-c.z)<c.d/2);
+  if(chute){
+    const correct=held.filter(b=>b.color===chute.color);
+    const wrong=held.length-correct.length;
+    correct.forEach(b=>{scene.remove(b.mesh);b.mesh.geometry.dispose();});
+    save.score+=correct.length;save.coins+=correct.length;
+    held.splice(0).forEach(b=>{
+      if(b.color===chute.color){const k=blocks.indexOf(b);if(k>=0)blocks.splice(k,1);}
+      else {b.mesh.visible=true; b.vel.set(0,2,0); b.mesh.position.set((Math.random()-.5)*9,4,(Math.random()-.5)*6);}
+    });
+    if(wrong){addBlocks(40);toast(`Wrong chute! 40 blocks added.`);}
+    else toast(`Sorted ${correct.length} block${correct.length===1?"":"s"}! +${correct.length} coins`);
+    persist();return;
+  }
+  const power=save.dino?1.7:1;
+  held.forEach((b,i)=>{
+    b.mesh.visible=true;
+    b.mesh.position.copy(pos).add(new THREE.Vector3((i-(held.length-1)/2)*.45,1,0));
+    const dir=new THREE.Vector3(pos.x,0,pos.z+8).normalize();
+    b.vel.set(dir.x*11*power+(Math.random()-.5)*2,8*power,dir.z*11*power);
+    b.spin.set((Math.random()-.5)*9,(Math.random()-.5)*9,(Math.random()-.5)*9);
+  });
+  held.length=0;persist();
+}
+
+renderer.domElement.addEventListener("contextmenu",e=>e.preventDefault());
+renderer.domElement.addEventListener("pointerdown",e=>{
+  if(e.button===2){
+    const pos=rayToGround(e);if(!pos)return;
+    if(held.length>=save.capacity){toast("Hands full!");return;}
+    const idx=nearestBlock(pos);
+    if(idx<0){toast("Right-click closer to a block.");return;}
+    const [b]=blocks.splice(idx,1);b.mesh.visible=false;held.push(b);persist();
+  } else if(e.button===0&&!dragging){
+    const pos=rayToGround(e);if(pos&&held.length)sortOrThrow(pos);
+  }
+});
+renderer.domElement.addEventListener("pointermove",e=>{
+  if(dragging){
+    rotY-=(e.clientX-dragStart.x)*.006;
+    rotX=Math.max(.12,Math.min(.85,rotX+(e.clientY-dragStart.y)*.004));
+    dragStart={x:e.clientX,y:e.clientY};updateCamera();
+  }
+});
+renderer.domElement.addEventListener("pointerdown",e=>{
+  if(e.button===0){dragStart={x:e.clientX,y:e.clientY};}
+});
+renderer.domElement.addEventListener("pointerup",e=>{if(e.button===0)dragging=false});
+renderer.domElement.addEventListener("pointermove",e=>{
+  if(e.buttons===1&&Math.hypot(e.clientX-dragStart.x,e.clientY-dragStart.y)>4)dragging=true;
+});
+renderer.domElement.addEventListener("wheel",e=>{
+  camDist=Math.max(17,Math.min(65,camDist+e.deltaY*.025));updateCamera();
+},{passive:true});
+
+document.querySelector("#shopBtn").onclick=()=>{
+  const shop=document.querySelector("#shop");
+  shop.style.display=shop.style.display==="block"?"none":"block";
+};
+document.querySelector("#dinoBtn").onclick=()=>{
+  if(!save.dino&&save.coins>=100){save.coins-=100;save.dino=true;persist();toast("Dinomight unlocked!");}
+};
+document.querySelector("#carryBtn").onclick=()=>{
+  if(save.capacity<20&&save.coins>=15){save.coins-=15;save.capacity++;persist();toast("Carry capacity upgraded!");}
+};
+document.querySelector("#resetBtn").onclick=()=>{
+  if(confirm("Erase saved progress and start over?")){localStorage.removeItem(SAVE_KEY);location.reload();}
+};
+addEventListener("keydown",e=>{
+  if(e.key.toLowerCase()==="e")document.querySelector("#shopBtn").click();
+});
+addEventListener("resize",()=>{
+  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+});
+
+function physics(dt){
+  const half=11.15;
+  for(let i=0;i<blocks.length;i++){
+    const b=blocks[i],p=b.mesh.position;
+    b.vel.y-=gravity*dt;
+    p.addScaledVector(b.vel,dt);
+    b.mesh.rotation.x+=b.spin.x*dt;b.mesh.rotation.y+=b.spin.y*dt;b.mesh.rotation.z+=b.spin.z*dt;
+    b.vel.x*=Math.pow(.985,dt*60);b.vel.z*=Math.pow(.985,dt*60);
+    if(p.y<.36){p.y=.36;if(b.vel.y<0)b.vel.y*=-.23;b.vel.x*=.78;b.vel.z*=.78;}
+    if(p.x< -half){p.x=-half;b.vel.x=Math.abs(b.vel.x)*.35;}
+    if(p.x>half){p.x=half;b.vel.x=-Math.abs(b.vel.x)*.35;}
+    if(p.z< -9){p.z=-9;b.vel.z=Math.abs(b.vel.z)*.35;}
+    if(p.z>9){p.z=9;b.vel.z=-Math.abs(b.vel.z)*.35;}
+    for(let j=0;j<i;j++){
+      const a=blocks[j],dx=p.x-a.mesh.position.x,dz=p.z-a.mesh.position.z;
+      const dy=p.y-a.mesh.position.y,dist=Math.hypot(dx,dy,dz),min=.69;
+      if(dist>0&&dist<min){
+        const overlap=min-dist,nx=dx/dist,ny=dy/dist,nz=dz/dist;
+        p.x+=nx*overlap*.52;p.y+=ny*overlap*.52;p.z+=nz*overlap*.52;
+        if(ny<-.4&&b.vel.y<0)b.vel.y*= -.12;
+        b.vel.x+=nx*.15;b.vel.z+=nz*.15;
+      }
+    }
+  }
+  // Held blocks hover visibly in front of the camera.
+  held.forEach((b,i)=>{
+    const p=camera.position.clone().add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(5));
+    p.x+=(i-(held.length-1)/2)*.85;p.y-=Math.floor(i/7)*.8;
+    b.mesh.visible=true;b.mesh.position.lerp(p,.25);
+    b.mesh.rotation.x+=dt;b.mesh.rotation.y+=dt*.8;
+  });
+}
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),.033);
+  physics(dt);
+  if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)document.querySelector("#toast").style.opacity=0;}
+  renderer.render(scene,camera);
+}
+updateHud();
+document.querySelector("#loading").remove();
+animate();
 </script>
 </body>
 </html>
