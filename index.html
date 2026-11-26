@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Block Hill</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; overflow: hidden; background: #111827; color: white;
+    font: 15px system-ui, sans-serif }
+  canvas { display:block; width:100vw; height:100vh; cursor: crosshair }
+  #hud { position:fixed; top:12px; left:12px; z-index:2; display:flex;
+    gap:8px; flex-wrap:wrap; align-items:center; max-width:calc(100vw - 24px) }
+  .pill, button { background:#172033eF; border:1px solid #ffffff2b; color:white;
+    border-radius:10px; padding:9px 12px; box-shadow:0 4px 16px #0005 }
+  button { cursor:pointer; font-weight:700 }
+  button:hover { background:#293753 }
+  #shop { position:fixed; top:68px; left:12px; z-index:2; display:none;
+    padding:12px; background:#101827ee; border:1px solid #ffffff2b; border-radius:12px;
+    width:min(330px, calc(100vw - 24px)); box-shadow:0 8px 30px #0008 }
+  #shop h3 { margin:0 0 8px }
+  #shop button { display:block; width:100%; margin:7px 0; text-align:left }
+  #help { position:fixed; bottom:12px; left:12px; padding:9px 12px;
+    border-radius:10px; background:#101827d9; color:#dbeafe; max-width:calc(100vw - 24px) }
+  #toast { position:fixed; top:50%; left:50%; transform:translate(-50%,-50%);
+    padding:12px 18px; border-radius:12px; background:#101827ed; font-weight:800;
+    pointer-events:none; opacity:0; transition:opacity .2s }
+</style>
+</head>
+<body>
+<div id="hud">
+  <div class="pill">🧱 Pile: <b id="pile">500</b></div>
+  <div class="pill">⭐ Score: <b id="score">0</b></div>
+  <div class="pill">🪙 Coins: <b id="coins">0</b></div>
+  <div class="pill">👐 Carrying: <b id="carrying">0</b>/<span id="capacity">1</span></div>
+  <button id="shopBtn">🛒 Upgrade shop</button>
+  <button id="resetBtn" title="Erase saved progress">↻ Reset</button>
+</div>
+<div id="shop">
+  <h3>Upgrade shop</h3>
+  <button id="dinoBtn">🦖 Dinomight — 100 coins<br><small>Throw blocks farther</small></button>
+  <button id="carryBtn">📦 Carry +1 — 15 coins<br><small>Capacity: <span id="shopCapacity">1</span>/20</small></button>
+  <small>Coins are earned by sorting blocks. Upgrades save automatically.</small>
+</div>
+<div id="help">Right-click: pick up nearby blocks · Left-click: throw · Sort blocks into matching chutes · Press <b>E</b> to toggle shop</div>
+<div id="toast"></div>
+<canvas id="game"></canvas>
+
+<script>
+(() => {
+  const canvas = document.querySelector("#game"), ctx = canvas.getContext("2d");
+  const colors = [
+    { name:"Red", hex:"#f04444" }, { name:"Blue", hex:"#3988ff" },
+    { name:"Yellow", hex:"#f6c744" }, { name:"Green", hex:"#37c978" }
+  ];
+  const KEY = "blockHillSaveV1";
+  const defaults = { blocks:[], score:0, coins:0, capacity:1, dino:false };
+  let save;
+  try { save = {...defaults, ...JSON.parse(localStorage.getItem(KEY) || "{}")}; }
+  catch { save = {...defaults}; }
+  let W=innerWidth, H=innerHeight, dpr=1, blocks=save.blocks;
+  let held=[], mouse={x:W/2,y:H/2}, last=performance.now(), toastTime=0;
+  const groundY = () => H - 82;
+  const gravity = 1200, size=22;
+
+  function persist() {
+    save.blocks=blocks; localStorage.setItem(KEY, JSON.stringify(save));
+    updateHud();
+  }
+  function updateHud() {
+    document.querySelector("#pile").textContent=blocks.length;
+    document.querySelector("#score").textContent=save.score;
+    document.querySelector("#coins").textContent=save.coins;
+    document.querySelector("#carrying").textContent=held.length;
+    document.querySelector("#capacity").textContent=save.capacity
+1000
+;
+    document.querySelector("#shopCapacity").textContent=save.capacity;
+    document.querySelector("#dinoBtn").disabled=save.dino || save.coins<100;
+    document.querySelector("#carryBtn").disabled=save.capacity>=20 || save.coins<15;
+    document.querySelector("#dinoBtn").style.opacity=save.dino?".5":"1";
+    document.querySelector("#carryBtn").style.opacity=save.capacity>=20?".5":"1";
+  }
+  function toast(text) {
+    const el=document.querySelector("#toast"); el.textContent=text; el.style.opacity=1;
+    toastTime=1.8;
+  }
+  function addBlock(x,y,color=Math.floor(Math.random()*colors.length)) {
+    blocks.push({x,y,vx:(Math.random()-.5)*160,vy:-Math.random()*100,
+      r:size/2,color,angle:Math.random()*6.28,spin:(Math.random()-.5)*5});
+  }
+  function addMany(n) {
+    for(let i=0;i<n;i++) {
+      let col=Math.floor(Math.random()*colors.length);
+      addBlock(W*.35 + Math.random()*W*.3, groundY()-120-Math.random()*260, col);
+    }
+  }
+  if(!blocks.length) addMany(500);
+
+  function resize() {
+    W=innerWidth; H=innerHeight; dpr=Math.min(devicePixelRatio||1,2);
+    canvas.width=W*dpr; canvas.height=H*dpr;
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+  }
+  addEventListener("resize",resize); resize();
+
+  function chutes() {
+    const gap=Math.min(115,(W-30)/4), all=gap*4, start=(W-all)/2;
+    return colors.map((c,i)=>({x:start+i*gap,y:groundY()+18,w:gap-8,h:54,color:c}));
+  }
+  function drawBackground() {
+    const sky=ctx.createLinearGradient(0,0,0,H);
+    sky.addColorStop(0,"#172554"); sky.addColorStop(.65,"#315b87"); sky.addColorStop(1,"#314b3c");
+    ctx.fillStyle=sky; ctx.fillRect(0,0,W,H);
+    const sun=ctx.createRadialGradient(W*.78,H*.18,5,W*.78,H*.18,150);
+    sun.addColorStop(0,"#fff9d5aa"); sun.addColorStop(1,"#fff9d500");
+    ctx.fillStyle=sun; ctx.fillRect(0,0,W,H);
+    ctx.fillStyle="#263a35"; ctx.fillRect(0,groundY()+48,W,H);
+    ctx.fillStyle="#426a46"; ctx.fillRect(0,groundY()+42,W,8);
+  }
+  function drawChutes() {
+    for(const c of chutes()) {
+      ctx.fillStyle="#101827"; ctx.fillRect(c.x,c.y,c.w,c.h);
+      ctx.fillStyle=c.color.hex; ctx.fillRect(c.x+5,c.y+5,c.w-10,9);
+      ctx.strokeStyle=c.color.hex; ctx.lineWidth=3; ctx.strokeRect(c.x,c.y,c.w,c.h);
+      ctx.fillStyle="white"; ctx.font="bold 12px system-ui"; ctx.textAlign="center";
+      ctx.fillText(c.color.name,c.x+c.w/2,c.y+c.h-9);
+    }
+  }
+  function render() {
+    drawBackground(); drawChutes();
+    // Soft pile shadow and lit blocks
+    for(const b of blocks) {
+      ctx.save(); ctx.translate(b.x,b.y); ctx.rotate(b.angle);
+      ctx.fillStyle="#0005"; ctx.fillRect(-b.r+3,-b.r+5,size,size);
+      ctx.fillStyle=colors[b.color].hex; ctx.fillRect(-b.r,-b.r,size,size);
+      ctx.fillStyle="#ffffff55"; ctx.fillRect(-b.r,-b.r,size,4);
+      ctx.fillStyle="#0003"; ctx.fillRect(b.r-4,-b.r,4,size);
+      ctx.restore();
+    }
+    held.forEach((b,i)=>{
+      const x=mouse.x+(i-(held.length-1)/2)*17, y=mouse.y-48-Math.floor(i/7)*17;
+      ctx.fillStyle=colors[b.color].hex; ctx.fillRect(x-9,y-9,18,18);
+      ctx.fillStyle="#fff8"; ctx.fillRect(x-9,y-9,18,3);
+    });
+    requestAnimationFrame(render);
+  }
+  function step(now) {
+    const dt=Math.min((now-last)/1000,.033); last=now;
+    const gy=groundY();
+    for(let i=0;i<blocks.length;i++) {
+      const b=blocks[i];
+      b.vy+=gravity*dt; b.x+=b.vx*dt; b.y+=b.vy*dt; b.angle+=b.spin*dt;
+      b.vx*=Math.pow(.985,dt*60);
+      if(b.x<b.r){b.x=b.r;b.vx=Math.abs(b.vx)*.45}
+      if(b.x>W-b.r){b.x=W-b.r;b.vx=-Math.abs(b.vx)*.45}
+      // Stable ground with simple block-to-block stacking
+      let floor=gy;
+      if(b.y+b.r>=gy){b.y=gy-b.r;b.vy=0;b.vx*=.78;b.spin*=.7}
+      // Neighbor collision creates a loose, jumbled heap
+      for(let j=0;j<i;j++) {
+        const a=blocks[j], dx=b.x-a.x, dy=b.y-a.y, dist=Math.hypot(dx,dy), min=size*.88;
+        if(dist>0 && dist<min) {
+          const nx=dx/dist, ny=dy/dist, overlap=min-dist;
+          b.x+=nx*overlap*.55; b.y+=ny*overlap*.55;
+          if(b.vy>0 && ny<-.25){b.vy=Math.min(b.vy,0);b.y=Math.min(b.y,a.y-size*.82)}
+          b.vx+=nx*12; a.vx-=nx*4;
+        }
+    
+b05
+  }
+      // Keep pile roughly in play area
+      if(b.y>H+200){b.y=gy-b.r;b.vy=0}
+    }
+    if(toastTime>0){toastTime-=dt;if(toastTime<=0)document.querySelector("#toast").style.opacity=0}
+    requestAnimationFrame(step);
+  }
+  function point(e){const r=canvas.getBoundingClientRect();mouse.x=e.clientX-r.left;mouse.y=e.clientY-r.top}
+  canvas.addEventListener("mousemove",point);
+  canvas.addEventListener("contextmenu",e=>e.preventDefault());
+  canvas.addEventListener("pointerdown",e=>{
+    point(e);
+    if(e.button===2) {
+      if(held.length>=save.capacity){toast("Your hands are full!");return}
+      let nearest=-1,dist=48;
+      blocks.forEach((b,i)=>{const d=Math.hypot(b.x-mouse.x,b.y-mouse.y);if(d<dist){dist=d;nearest=i}});
+      if(nearest>=0) held.push(blocks.splice(nearest,1)[0]);
+      else toast("Move closer to a block");
+      persist();
+    } else if(e.button===0 && held.length) {
+      const ch=chutes().find(c=>mouse.x>=c.x&&mouse.x<=c.x+c.w&&mouse.y>=c.y&&mouse.y<=c.y+c.h);
+      if(ch) {
+        const correct=held.filter(b=>b.color===colors.indexOf(ch.color));
+        const wrong=held.length-correct.length;
+        save.score+=correct.length; save.coins+=correct.length;
+        held=[];
+        if(wrong){addMany(40);toast(`Wrong chute! ${wrong} misplaced — 40 blocks added!`)}
+        else toast(`Great sorting! +${correct.length} coin${correct.length===1?"":"s"}`);
+      } else {
+        const power=save.dino?1.7:1;
+        held.forEach((b,i)=>{
+          b.x=mouse.x+(i-(held.length-1)/2)*15; b.y=mouse.y;
+          b.vx=(mouse.x-W/2)*1.4*power+(Math.random()-.5)*110;
+          b.vy=-430*power-Math.random()*100;
+          b.spin=(Math.random()-.5)*12; blocks.push(b);
+        });
+        held=[];
+      }
+      persist();
+    }
+  });
+  document.querySelector("#shopBtn").onclick=()=>{const s=document.querySelector("#shop");s.style.display=s.style.display==="block"?"none":"block"};
+  document.querySelector("#dinoBtn").onclick=()=>{
+    if(!save.dino&&save.coins>=100){save.coins-=100;save.dino=true;persist();toast("Dinomight unlocked!")}
+  };
+  document.querySelector("#carryBtn").onclick=()=>{
+    if(save.capacity<20&&save.coins>=15){save.coins-=15;save.capacity++;persist();toast("Carry capacity upgraded!")}
+  };
+  document.querySelector("#resetBtn").onclick=()=>{
+    if(confirm("Erase saved progress and start a new game?")){localStorage.removeItem(KEY);location.reload()}
+  };
+  addEventListener("keydown",e=>{if(e.key.toLowerCase()==="e")document.querySelector("#shopBtn").click()});
+  updateHud(); requestAnimationFrame(render); requestAnimationFrame(step);
+})();
+</script>
+</body>
+</html>
