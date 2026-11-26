@@ -5,387 +5,301 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Block Hill 3D</title>
 <style>
-  *{box-sizing:border-box}
-  body{margin:0;overflow:hidden;background:#17212a;color:#fff;font:14px system-ui,sans-serif}
-  canvas{display:block}
-  #hud{position:fixed;z-index:2;left:12px;top:12px;display:flex;gap:7px;flex-wrap:wrap;max-width:calc(100vw - 24px)}
-  .pill,button{color:#fff;background:#132033df;border:1px solid #ffffff40;border-radius:10px;padding:9px 12px;box-shadow:0 3px 14px #0004}
-  button{cursor:pointer;font-weight:700}
-  button:hover{background:#2b4056}
-  button:disabled{opacity:.45;cursor:not-allowed}
-  #shop{display:none;position:fixed;z-index:5;right:12px;top:12px;width:min(390px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;padding:13px;background:#101827f5;border:1px solid #ffffff45;border-radius:12px;box-shadow:0 10px 36px #0009}
-  #shop h2{margin:0 0 8px}
-  #shop button{display:block;text-align:left;width:100%;margin:6px 0}
-  #shop small{color:#d1d9e5;font-weight:400}
-  #help{position:fixed;z-index:2;bottom:12px;left:12px;max-width:calc(100vw - 24px);padding:9px 12px;border-radius:10px;background:#101827df}
-  #toast{position:fixed;z-index:8;left:50%;top:20%;transform:translate(-50%,-50%);padding:12px 18px;border-radius:12px;background:#101827ed;font-weight:800;opacity:0;pointer-events:none;transition:opacity .2s}
-  #start{position:fixed;z-index:10;inset:0;display:grid;place-items:center;background:#09131dcc}
-  #startCard{width:min(480px,calc(100vw - 32px));padding:24px;border-radius:18px;background:#142236;border:1px solid #ffffff44;text-align:center;box-shadow:0 20px 60px #0009}
-  #startCard h1{margin:0 0 8px}
-  #startCard p{line-height:1.55;color:#dbeafe}
-  #crosshair{position:fixed;left:50%;top:50%;z-index:1;transform:translate(-50%,-50%);pointer-events:none;color:white;text-shadow:0 1px 5px black;font-size:22px}
+*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#17212a;color:white;font:14px system-ui,sans-serif}canvas{display:block}
+#hud{position:fixed;z-index:2;left:12px;top:12px;display:flex;gap:7px;flex-wrap:wrap;max-width:calc(100vw - 24px)}
+.pill,button{color:#fff;background:#132033df;border:1px solid #ffffff40;border-radius:10px;padding:9px 12px;box-shadow:0 3px 14px #0004}
+button{cursor:pointer;font-weight:700}button:hover{background:#2b4056}button:disabled{opacity:.45;cursor:not-allowed}
+#shop{display:none;position:fixed;z-index:5;right:12px;top:12px;width:min(390px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;padding:13px;background:#101827f5;border:1px solid #ffffff45;border-radius:12px}
+#shop h2{margin:0 0 8px}#shop button{display:block;text-align:left;width:100%;margin:6px 0}#shop small{color:#d1d9e5;font-weight:400}
+#help{position:fixed;z-index:2;bottom:12px;left:12px;max-width:calc(100vw - 24px);padding:9px 12px;border-radius:10px;background:#101827df}
+#toast{position:fixed;z-index:8;left:50%;top:20%;transform:translate(-50%,-50%);padding:12px 18px;border-radius:12px;background:#101827ed;font-weight:800;opacity:0;pointer-events:none;transition:opacity .2s}
+#start{position:fixed;z-index:10;inset:0;display:grid;place-items:center;background:#09131dcc}
+#startCard{width:min(480px,calc(100vw - 32px));padding:24px;border-radius:18px;background:#142236;border:1px solid #ffffff44;text-align:center;box-shadow:0 20px 60px #0009}
+#startCard h1{margin:0 0 8px}#startCard p{line-height:1.55;color:#dbeafe}
+#crosshair{position:fixed;left:50%;top:50%;z-index:1;transform:translate(-50%,-50%);pointer-events:none;color:white;text-shadow:0 1px 5px black;font-size:22px}
 </style>
-<script type="importmap">
-{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"}}
-</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"}}</script>
 </head>
 <body>
 <div id="hud">
-  <div class="pill">🧱 Pile <b id="pile">500</b></div>
-  <div class="pill">⭐ Sorted <b id="score">0</b></div>
-  <div class="pill">🪙 Coins <b id="coins">0</b></div>
-  <div class="pill">👐 Carrying <b id="carrying">0</b>/<b id="capacity">1</b></div>
-  <button id="shopBtn">🛒 Upgrades (E)</button>
-  <button id="resetBtn">↻ Reset</button>
+ <div class="pill">🧱 Pile <b id="pile">500</b></div><div class="pill">⭐ Sorted <b id="score">0</b></div>
+ <div class="pill">🪙 Coins <b id="coins">0</b></div><div class="pill">👐 Carrying <b id="carrying">0</b>/<b id="capacity">1</b></div>
+ <button id="shopBtn">🛒 Upgrades (E)</button><button id="resetBtn">↻ Reset</button>
 </div>
-<div id="shop">
-  <h2>🔧 Upgrade shop</h2>
-  <div id="shopItems"></div>
-  <small>Earn one coin for each correctly sorted block. Upgrades and block colors save in this browser.</small>
-</div>
+<div id="shop"><h2>🔧 Upgrade shop</h2><div id="shopItems"></div><small>Sort blocks correctly to earn coins. Progress saves in this browser.</small></div>
 <div id="help">Click Enter game · WASD move · Mouse look · Right-click pick up · Left-click throw/sort · E shop · Esc unlock mouse</div>
-<div id="crosshair">+</div>
-<div id="toast"></div>
-<div id="start"><div id="startCard">
-  <h1>🧱 Block Hill 3D</h1>
-  <p>Sort the colored blocks into the matching chutes. Wrong chute? 40 blocks get added to the pile.<br><br>
-  <b>WASD</b> move · <b>Mouse</b> look · <b>Right-click</b> pick up · <b>Left-click</b> throw / sort</p>
-  <button id="enterBtn">Enter game</button>
-</div></div>
-
+<div id="crosshair">+</div><div id="toast"></div>
+<div id="start"><div id="startCard"><h1>🧱 Block Hill 3D</h1>
+<p>Sort colored blocks into matching chutes. Wrong chute adds 40 blocks.<br><br><b>WASD</b> move · <b>Mouse</b> look · <b>Right-click</b> pick up · <b>Left-click</b> throw/sort</p>
+<button id="enterBtn">Enter game</button></div></div>
 <script type="module">
 import * as THREE from "three";
 
 const COLORS=[
-  {name:"Red",hex:0xe7473f},{name:"Blue",hex:0x347ce0},
-  {name:"Yellow",hex:0xf0bd35},{name:"Green",hex:0x36ad65}
+ {name:"Red",hex:0xe7473f},{name:"Blue",hex:0x347ce0},
+ {name:"Yellow",hex:0xf0bd35},{name:"Green",hex:0x36ad65}
 ];
-const SAVE_KEY="blockHillFPS_v1";
-const defaultSave={
-  score:0,coins:0,capacity:1,dino:false,blockColors:null,
-  upgrades:{}
-};
+const KEY="blockHillFPS_v1",defaults={score:0,coins:0,capacity:1,dino:false,blockColors:null,upgrades:{}};
 let save;
-try{save={...defaultSave,...JSON.parse(localStorage.getItem(SAVE_KEY)||"{}")};}
-catch{save={...defaultSave,upgrades:{}};}
+try{save={...defaults,...JSON.parse(localStorage.getItem(KEY)||"{}")};}catch{save={...defaults};}
 save.upgrades ||= {};
-const upgradeList=[
-  {id:"carry",name:"📦 Carry +1",cost:15,desc:"Carry one additional block (max 20)."},
-  {id:"dino",name:"🦖 Dinomight",cost:100,desc:"Throw blocks harder and farther."},
-  {id:"tnt",name:"🧨 TNT Sticks",cost:125,desc:"Unlock explosive throws that scatter nearby blocks. Press F to throw TNT."},
-  {id:"hover",name:"🛸 Hover Boots",cost:80,desc:"Move faster and jump higher. Press Space to jump."},
-  {id:"gloves",name:"🧤 Grip Gloves",cost:45,desc:"Pick up blocks from farther away."},
-  {id:"magnet",name:"🧲 Block Magnet",cost:70,desc:"Blocks are easier to pick up; aim assist pulls your hand toward them."},
-  {id:"bouncy",name:"🏀 Bouncy Blocks",cost:60,desc:"Thrown blocks bounce more."},
-  {id:"superThrow",name:"💪 Super Throw",cost:90,desc:"Increase throw speed."},
-  {id:"coinBoost",name:"✨ Coin Bonus",cost:150,desc:"Earn an extra coin per correctly sorted block."},
-  {id:"shield",name:"🛡️ Pile Shield",cost:55,desc:"Wrong chutes add 20 blocks instead of 40."},
-  {id:"slowTime",name:"⏱️ Slow-Time Field",cost:100,desc:"Thrown block physics move more slowly."},
-  {id:"multi",name:"🎯 Multi Pickup",cost:110,desc:"Pick up a small handful of nearby blocks at once."},
-  {id:"lucky",name:"🍀 Lucky Sorter",cost:200,desc:"Sometimes save misplaced blocks from a wrong chute."},
-  {id:"magBoots",name:"🥾 Heavy Boots",cost:40,desc:"Move more steadily while carrying blocks."}
+
+const upgrades=[
+ {id:"carry",name:"📦 Carry +1",cost:15,desc:"Carry one extra block (max 20)."},
+ {id:"dino",name:"🦖 Dinomight",cost:100,desc:"Throw blocks harder and farther."},
+ {id:"tnt",name:"🧨 TNT Sticks",cost:125,desc:"Press F to throw an explosive block."},
+ {id:"hover",name:"🛸 Hover Boots",cost:80,desc:"Move faster and jump with Space."},
+ {id:"gloves",name:"🧤 Grip Gloves",cost:45,desc:"Pick up blocks from farther away."},
+ {id:"magnet",name:"🧲 Block Magnet",cost:70,desc:"Increases pickup range."},
+ {id:"bouncy",name:"🏀 Bouncy Blocks",cost:60,desc:"Thrown blocks bounce more."},
+ {id:"superThrow",name:"💪 Super Throw",cost:90,desc:"Increase throw speed."},
+ {id:"coinBoost",name:"✨ Coin Bonus",cost:150,desc:"Earn double coins for correct sorting."},
+ {id:"shield",name:"🛡️ Pile Shield",cost:55,desc:"Wrong chutes add 20 blocks, not 40."},
+ {id:"slowTime",name:"⏱️ Slow-Time Field",cost:100,desc:"Thrown blocks move slower."},
+ {id:"multi",name:"🎯 Multi Pickup",cost:110,desc:"Pick up up to three nearby blocks."},
+ {id:"lucky",name:"🍀 Lucky Sorter",cost:200,desc:"Sometimes protect a misplaced block."},
+ {id:"magBoots",name:"🥾 Heavy Boots",cost:40,desc:"Move steadily while carrying."}
 ];
 
 const scene=new THREE.Scene();
-scene.background=new THREE.Color(0x91bfe1);
-scene.fog=new THREE.Fog(0x91bfe1,48,125);
-
+scene.background=new THREE.Color(0x91bfe1);scene.fog=new THREE.Fog(0x91bfe1,48,125);
 const camera=new THREE.PerspectiveCamera(76,innerWidth/innerHeight,.05,220);
 camera.rotation.order="YXZ";
-
 const renderer=new THREE.WebGLRenderer({antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-renderer.setSize(innerWidth,innerHeight);
-renderer.shadowMap.enabled=true;
-renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-renderer.outputColorSpace=THREE.SRGBColorSpace;
-renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.08;
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;
 document.body.appendChild(renderer.domElement);
-
 scene.add(new THREE.HemisphereLight(0xd8edff,0x526247,1.8));
-const sun=new THREE.DirectionalLight(0xffe1b2,3.0);
-sun.position.set(-20,32,16);sun.castShadow=true;
-sun.shadow.mapSize.set(2048,2048);
-sun.shadow.camera.left=-40;sun.shadow.camera.right=40;
-sun.shadow.camera.top=40;sun.shadow.camera.bottom=-40;
-sun.shadow.bias=-0.00025;
-scene.add(sun);
+const sun=new THREE.DirectionalLight(0xffe1b2,3);sun.position.set(-20,32,16);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-40;sun.shadow.camera.right=40;sun.shadow.camera.top=40;sun.shadow.camera.bottom=-40;sun.shadow.bias=-.00025;scene.add(sun);
 
-const mat=(color,roughness=.85,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
-const groundMat=mat(0x557b45);
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(180,180),groundMat);
-ground.rotation.x=-Math.PI/2;ground.position.y=-.48;ground.receiveShadow=true;scene.add(ground);
-
-// Earth-toned arena, timber boundary and chain-link-style fence.
-const arena=new THREE.Mesh(new THREE.BoxGeometry(27,.75,27),mat(0x806746));
-arena.position.set(0,-.25,0);arena.receiveShadow=true;arena.castShadow=true;scene.add(arena);
-const fenceMat=mat(0x53666b,.65,.45),postMat=mat(0x493a2c);
-function box(parent,w,h,d,material,x,y,z,shadows=true){
- const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);
- m.position.set(x,y,z);m.castShadow=shadows;m.receiveShadow=true;parent.add(m);return m;
+const material=(c,r=.8,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+function box(parent,w,h,d,mat,x,y,z,shadow=true){
+ const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);o.position.set(x,y,z);o.castShadow=shadow;o.receiveShadow=true;parent.add(o);return o;
 }
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(180,180),material(0x557b45));
+ground.rotation.x=-Math.PI/2;ground.position.y=-.48;ground.receiveShadow=true;scene.add(ground);
+const arena=box(scene,27,.75,27,material(0x806746),0,-.25,0);
+const fence=material(0x53666b,.65,.45),wood=material(0x493a2c);
 for(let i=0;i<16;i++){
  const t=i/15;
- for(const side of [-1,1]){
-  const x=-13.2+t*26.4;
-  box(scene,.16,2.1,.16,postMat,x,.7,side*13.4);
-  const x2=side*13.4,z=-13.2+t*26.4;
-  box(scene,.16,2.1,.16,postMat,x2,.7,z);
+ for(const s of [-1,1]){
+  box(scene,.16,2.1,.16,wood,-13.2+t*26.4,.7,s*13.4);
+  box(scene,.16,2.1,.16,wood,s*13.4,.7,-13.2+t*26.4);
  }
 }
 for(const y of [.15,1.15]){
- box(scene,27,.07,.07,fenceMat,0,y,-13.4);
- box(scene,27,.07,.07,fenceMat,0,y,13.4);
- box(scene,.07,.07,27,fenceMat,-13.4,y,0);
- box(scene,.07,.07,27,fenceMat,13.4,y,0);
+ box(scene,27,.07,.07,fence,0,y,-13.4);box(scene,27,.07,.07,fence,0,y,13.4);
+ box(scene,.07,.07,27,fence,-13.4,y,0);box(scene,.07,.07,27,fence,13.4,y,0);
 }
 for(let i=0;i<35;i++){
- const x=-13+i*.76;
- box(scene,.025,1.9,.025,fenceMat,x,.65,-13.4,false);
- box(scene,.025,1.9,.025,fenceMat,x,.65,13.4,false);
- const z=-13+i*.76;
- box(scene,.025,1.9,.025,fenceMat,-13.4,.65,z,false);
- box(scene,.025,1.9,.025,fenceMat,13.4,.65,z,false);
+ const v=-13+i*.76;
+ box(scene,.025,1.9,.025,fence,v,.65,-13.4,false);box(scene,.025,1.9,.025,fence,v,.65,13.4,false);
+ box(scene,.025,1.9,.025,fence,-13.4,.65,v,false);box(scene,.025,1.9,.025,fence,13.4,.65,v,false);
 }
-// Distant hills and stylized trees around the fenced yard.
-for(let i=0;i<24;i++){
- const ang=i/24*Math.PI*2,dist=36+Math.random()*18;
- const hill=new THREE.Mesh(new THREE.SphereGeometry(8+Math.random()*8,12,8),mat(i%2?0x668858:0x718e5b));
- hill.position.set(Math.cos(ang)*dist,-3,Math.sin(ang)*dist);hill.scale.y=.42;hill.receiveShadow=true;scene.add(hill);
-}
-for(let i=0;i<38;i++){
- const ang=Math.random()*Math.PI*2,dist=17+Math.random()*16;
- const x=Math.cos(ang)*dist,z=Math.sin(ang)*dist;
- const trunk= new THREE.Mesh(new THREE.CylinderGeometry(.13,.22,2.6,7),mat(0x60432b));
- trunk.position.set(x,1.3,z);trunk.castShadow=true;scene.add(trunk);
- const crown=new THREE.Mesh(new THREE.DodecahedronGeometry(1.25+Math.random()*.7,1),mat(i%2?0x397246:0x4b824b));
- crown.position.set(x,3.1,z);crown.castShadow=true;scene.add(crown);
+for(let i=0;i<30;i++){
+ const a=i/30*Math.PI*2,d=34+Math.random()*20;
+ const hill=new THREE.Mesh(new THREE.SphereGeometry(9+Math.random()*8,12,8),material(i%2?0x668858:0x718e5b));
+ hill.position.set(Math.cos(a)*d,-3,Math.sin(a)*d);hill.scale.y=.42;scene.add(hill);
 }
 
+const blockGeometry=new THREE.BoxGeometry(.62,.62,.62);
+const blockMats=COLORS.map(c=>material(c.hex,.55,.02));
 const blocks=[],held=[];
-const blockGeo=new THREE.BoxGeometry(.62,.62,.62);
-const blockMaterials=COLORS.map(c=>mat(c.hex,.55,.02));
-const raycaster=new THREE.Raycaster();
-const clock=new THREE.Clock();
-const gravity=15.5,worldBounds=12.5;
-const player={x:0,y:1.7,z:9.4,vy:0,yaw:0,pitch:0,speed:6.2,onGround:true};
-let locked=false,toastTimer=0,mouseMoved=false;
-const keys={};
+const raycaster=new THREE.Raycaster(),clock=new THREE.Clock();
+const player={x:0,y:1.7,z:8.5,vy:0,yaw:0,pitch:0,speed:6.2,onGround:true};
+const keys={};let locked=false,toastTimer=0,saveTimer=0;
+const chuteZ=-10.1,chuteSpacing=4.4,chuteStart=-6.6,chutes=[];
 
-function persist(){
- save.blockColors=blocks.map(b=>b.color);
- try{localStorage.setItem(SAVE_KEY,JSON.stringify(save));}catch{}
- updateHud();
+/*
+Each chute is a custom piece of collision geometry:
+- solid entry ramp (a rotated box)
+- sloped floor inside the chute
+- raised side rails and back wall
+- catch bin at the bottom
+Blocks slide down the ramp and into the collection area. They are only
+removed/scored after entering the catch bin.
+*/
+for(let i=0;i<4;i++){
+ const x=chuteStart+i*chuteSpacing,col=material(COLORS[i].hex,.48,.08);
+ const dark=material(0x252c31,.74,.15),metal=material(0x89969a,.4,.55);
+ const g=new THREE.Group();g.position.set(x,0,chuteZ);scene.add(g);
+ // Entry ramp slopes down from the front toward the rear catch bin.
+ const ramp=box(g,3.55,.16,4.7,dark,0,.75,1.55);
+ ramp.rotation.x=-.18;
+ const coloredLane=box(g,3.12,.035,4.28,col,0,.85,1.52);
+ coloredLane.rotation.x=-.18;
+ // Side rails follow most of the ramp.
+ for(const side of [-1,1]){
+  const rail=box(g,.16,.74,4.65,metal,side*1.72,1.05,1.52);
+  rail.rotation.x=-.18;
+  box(g,.07,.14,4.48,col,side*1.62,1.44,1.52);
+ }
+ // Rear catch bin with colored back panel and taller walls.
+ box(g,3.65,.18,2.2,dark,0,.24,-2.15);
+ box(g,3.65,.18,.18,col,0,.8,-3.2);
+ box(g,.18,.95,2.28,metal,-1.75,.75,-2.15);
+ box(g,.18,.95,2.28,metal,1.75,.75,-2.15);
+ box(g,3.55,.14,.18,col,0,.74,-3.2);
+ // Label above the opening.
+ const sign=box(g,1.65,.42,.11,col,0,2.05,-3.32);
+ const labelCanvas=document.createElement("canvas");labelCanvas.width=256;labelCanvas.height=64;
+ const cx=labelCanvas.getContext("2d");cx.fillStyle="#111827";cx.fillRect(0,0,256,64);
+ cx.fillStyle="#fff";cx.font="bold 34px sans-serif";cx.textAlign="center";cx.textBaseline="middle";cx.fillText(COLORS[i].name.toUpperCase(),128,32);
+ const texture=new THREE.CanvasTexture(labelCanvas);texture.colorSpace=THREE.SRGBColorSpace;
+ const label=new THREE.Mesh(new THREE.PlaneGeometry(1.45,.34),new THREE.MeshBasicMaterial({map:texture,transparent:true}));
+ label.position.set(x,2.05,chuteZ-3.25);scene.add(label);
+ chutes.push({x,z:chuteZ,w:3.45,color:i,group:g,catch:{x,z:chuteZ-2.65}});
 }
-function updateHud(){
- document.querySelector("#pile").textContent=blocks.length;
- document.querySelector("#score").textContent=save.score;
- document.querySelector("#coins").textContent=save.coins;
- document.querySelector("#carrying").textContent=held.length;
- document.querySelector("#capacity").textContent=save.capacity;
-}
-function toast(text){
- const el=document.querySelector("#toast");el.textContent=text;el.style.opacity=1;toastTimer=2.1;
-}
+
 function createBlock(color,x,y,z,velocity){
- const mesh=new THREE.Mesh(blockGeo,blockMaterials[color]);
+ const mesh=new THREE.Mesh(blockGeometry,blockMats[color]);
  mesh.position.set(x,y,z);mesh.rotation.set(Math.random()*6,Math.random()*6,Math.random()*6);
  mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);
- blocks.push({
-  mesh,color,
-  vel:velocity?velocity.clone():new THREE.Vector3((Math.random()-.5)*1.5,0,(Math.random()-.5)*1.5),
-  spin:new THREE.Vector3((Math.random()-.5)*5,(Math.random()-.5)*5,(Math.random()-.5)*5),
-  radius:.43
- });
+ blocks.push({mesh,color,vel:velocity?velocity.clone():new THREE.Vector3((Math.random()-.5)*1.5,0,(Math.random()-.5)*1.5),
+  spin:new THREE.Vector3((Math.random()-.5)*5,(Math.random()-.5)*5,(Math.random()-.5)*5),r:.39,onChute:false,chute:null});
 }
-function addBlocks(count){
- for(let i=0;i<count&&blocks.length<1600;i++){
-  createBlock(Math.floor(Math.random()*4),(Math.random()-.5)*8,.4+Math.random()*7,(Math.random()-.5)*7);
- }
-}
+function addBlocks(n){for(let i=0;i<n&&blocks.length<1600;i++)createBlock(Math.floor(Math.random()*4),(Math.random()-.5)*8,.4+Math.random()*7,(Math.random()-.5)*7);}
 if(Array.isArray(save.blockColors)&&save.blockColors.length){
- for(const c of save.blockColors.slice(0,1600))
-  createBlock(Number.isInteger(c)&&c>=0&&c<4?c:Math.floor(Math.random()*4),
-   (Math.random()-.5)*8,.4+Math.random()*7,(Math.random()-.5)*7,new THREE.Vector3());
+ for(const c of save.blockColors.slice(0,1600))createBlock(Number.isInteger(c)&&c>=0&&c<4?c:Math.floor(Math.random()*4),(Math.random()-.5)*8,.4+Math.random()*7,(Math.random()-.5)*7,new THREE.Vector3());
 }else addBlocks(500);
 
-// Detailed, open-top sorting chutes, set across the far side of the arena.
-const chutes=[];
-const chuteZ=-10.1,chuteSpacing=4.4,chuteStart=-6.6;
-for(let i=0;i<4;i++){
- const x=chuteStart+i*chuteSpacing;
- const colorMat=mat(COLORS[i].hex,.48,.08);
- const dark=mat(0x252c31,.76);
- const chute=new THREE.Group();chute.position.set(x,0,chuteZ);scene.add(chute);
- box(chute,3.7,.2,3.1,dark,0,.15,0);
- box(chute,3.2,.08,2.6,colorMat,0,.3,0);
- box(chute,3.65,.75,.18,dark,0,.62,-1.45);
- box(chute,.18,.75,3.0,dark,-1.75,.62,0);
- box(chute,.18,.75,3.0,dark,1.75,.62,0);
- // Colored front lip and glowing chute marker.
- box(chute,3.45,.12,.2,colorMat,0,.53,1.49);
- const lamp=new THREE.Mesh(new THREE.BoxGeometry(1.5,.35,.08),colorMat);
- lamp.position.set(0,1.1,-1.57);lamp.castShadow=true;chute.add(lamp);
- for(let k=-1;k<=1;k++){
-  const bolt=new THREE.Mesh(new THREE.SphereGeometry(.065,8,6),mat(0xc8c9c4,.35,.5));
-  bolt.position.set(k*1.35,.72,1.57);chute.add(bolt);
- }
- chutes.push({x,z:chuteZ,w:3.55,d:3.0,color:i});
-}
-
-// Player first-person held-block rendering.
-const handGroup=new THREE.Group();camera.add(handGroup);scene.add(camera);
-const handMat=mat(0xc99570,.8);
-const sleeveMat=mat(0x344d68,.8);
-box(handGroup,.26,.48,.25,sleeveMat,.38,-.35,-.52);
-box(handGroup,.22,.22,.23,handMat,.38,-.22,-.42);
-const carriedMeshes=[];
-for(let i=0;i<20;i++){
- const m=new THREE.Mesh(new THREE.BoxGeometry(.25,.25,.25),blockMaterials[0]);
- m.castShadow=true;m.visible=false;handGroup.add(m);carriedMeshes.push(m);
-}
-function renderHeld(){
- for(let i=0;i<carriedMeshes.length;i++){
-  const mesh=carriedMeshes[i];mesh.visible=i<held.length;
-  if(i<held.length){
-   mesh.material=blockMaterials[held[i].color];
-   const row=Math.floor(i/4),col=i%4;
-   mesh.position.set(.05+col*.27,-.13-row*.26,-.75);
-  }
+// First-person camera and simple visible arm/block display.
+scene.add(camera);
+const hand=new THREE.Group();camera.add(hand);
+box(hand,.26,.48,.25,material(0x344d68),.38,-.35,-.52);
+box(hand,.22,.22,.23,material(0xc99570),.38,-.22,-.42);
+const handBlocks=[];
+for(let i=0;i<20;i++){const m=new THREE.Mesh(new THREE.BoxGeometry(.25,.25,.25),blockMats[0]);m.visible=false;hand.add(m);handBlocks.push(m);}
+function updateHand(){
+ for(let i=0;i<20;i++){
+  handBlocks[i].visible=i<held.length;
+  if(i<held.length){handBlocks[i].material=blockMats[held[i].color];handBlocks[i].position.set(.05+(i%4)*.27,-.13-Math.floor(i/4)*.26,-.75);}
  }
 }
-function updateCamera(){
- camera.position.set(player.x,player.y,player.z);
- camera.rotation.set(player.pitch,player.yaw,0,"YXZ");
-}
-function cameraForward(){
- return new THREE.Vector3(0,0,-1).applyEuler(camera.rotation).normalize();
-}
-function aimRay(){
- raycaster.setFromCamera(new THREE.Vector2(0,0),camera);
- return raycaster.ray;
-}
-function getTargetPoint(distance=24){
- return camera.position.clone().addScaledVector(cameraForward(),distance);
+function updateCamera(){camera.position.set(player.x,player.y,player.z);camera.rotation.set(player.pitch,player.yaw,0,"YXZ");}
+function forward(){return new THREE.Vector3(0,0,-1).applyEuler(camera.rotation).normalize();}
+function ray(){raycaster.setFromCamera(new THREE.Vector2(0,0),camera);return raycaster.ray;}
+function toast(text){const e=document.querySelector("#toast");e.textContent=text;e.style.opacity=1;toastTimer=2.1;}
+function persist(){save.blockColors=blocks.map(b=>b.color);try{localStorage.setItem(KEY,JSON.stringify(save));}catch{}updateHud();}
+function updateHud(){
+ document.querySelector("#pile").textContent=blocks.length;document.querySelector("#score").textContent=save.score;
+ document.querySelector("#coins").textContent=save.coins;document.querySelector("#carrying").textContent=held.length;
+ document.querySelector("#capacity").textContent=save.capacity;
 }
 function pickUp(){
- if(held.length>=save.capacity){toast("Your hands are full.");return;}
- const ray=aimRay();
- let nearest=null,nearestDist=Infinity;
- const maxDist=save.upgrades.gloves?7:save.upgrades.magnet?6:4.2;
+ const capacity=save.capacity;if(held.length>=capacity){toast("Your hands are full.");return;}
+ const r=ray(),max=save.upgrades.gloves?7:save.upgrades.magnet?6:4.2;
+ let target=null,nearest=Infinity;
  for(const b of blocks){
-  const to=b.mesh.position.clone().sub(camera.position);
-  const along=to.dot(ray.direction);
-  if(along<0||along>maxDist)continue;
-  const closest=camera.position.clone().addScaledVector(ray.direction,along);
-  const perpendicular=b.mesh.position.distanceTo(closest);
-  if(perpendicular<.78&&along<nearestDist){nearest=b;nearestDist=along;}
+  if(b.onChute)continue;
+  const along=b.mesh.position.clone().sub(camera.position).dot(r.direction);
+  if(along<0||along>max)continue;
+  const closest=camera.position.clone().addScaledVector(r.direction,along);
+  const side=b.mesh.position.distanceTo(closest);
+  if(side<.78&&along<nearest){target=b;nearest=along;}
  }
- if(!nearest){toast("Look at a block nearby and right-click.");return;}
- const n=save.upgrades.multi?Math.min(3,save.capacity-held.length):1;
- const candidates=blocks.filter(b=>b.mesh.position.distanceTo(nearest.mesh.position)<1.6)
-  .sort((a,b)=>a.mesh.position.distanceTo(nearest.mesh.position)-b.mesh.position.distanceTo(nearest.mesh.position)).slice(0,n);
- for(const b of candidates){
-  const idx=blocks.indexOf(b);
-  if(idx>=0){blocks.splice(idx,1);held.push(b);}
- }
- renderHeld();persist();
-}
-function removeBlock(b){
- const i=blocks.indexOf(b);if(i>=0)blocks.splice(i,1);
- scene.remove(b.mesh);
+ if(!target){toast("Aim at a nearby block and right-click.");return;}
+ const count=save.upgrades.multi?Math.min(3,capacity-held.length):1;
+ const nearby=blocks.filter(b=>!b.onChute&&b.mesh.position.distanceTo(target.mesh.position)<1.55)
+  .sort((a,b)=>a.mesh.position.distanceTo(target.mesh.position)-b.mesh.position.distanceTo(target.mesh.position)).slice(0,count);
+ for(const b of nearby){const i=blocks.indexOf(b);if(i>=0){blocks.splice(i,1);held.push(b);}}
+ updateHand();persist();
 }
 function aimChute(){
- const ray=aimRay();
- let best=null,bestT=Infinity;
+ const r=ray();let found=null,nearest=Infinity;
  for(const c of chutes){
-  const center=new THREE.Vector3(c.x,.4,c.z);
-  const t=center.clone().sub(ray.origin).dot(ray.direction);
+  // Aim selection uses the chute opening area, so the player can throw into it.
+  const center=new THREE.Vector3(c.x,.85,c.z+.2);
+  const t=center.clone().sub(r.origin).dot(r.direction);
   if(t<0)continue;
-  const p=ray.origin.clone().addScaledVector(ray.direction,t);
-  if(Math.abs(p.x-c.x)<c.w/2&&Math.abs(p.z-c.z)<c.d/2&&t<bestT){best=c;bestT=t;}
+  const point=r.origin.clone().addScaledVector(r.direction,t);
+  if(Math.abs(point.x-c.x)<1.85&&point.z>c.z-3.2&&point.z<c.z+4.2&&t<nearest){found=c;nearest=t;}
  }
- return best;
+ return found;
+}
+function deleteBlock(b){
+ const i=blocks.indexOf(b);if(i>=0)blocks.splice(i,1);
+ scene.remove(b.mesh);
 }
 function sortHeld(chute){
  const matching=held.filter(b=>b.color===chute.color);
  const wrong=held.filter(b=>b.color!==chute.color);
- matching.forEach(removeBlock);
- save.score+=matching.length;
- save.coins+=matching.length*(save.upgrades.coinBoost?2:1);
- let penalty=wrong.length;
- if(save.upgrades.lucky&&wrong.length&&Math.random()<.3)penalty=Math.max(0,penalty-1);
- held.length=0;renderHeld();
+ matching.forEach(deleteBlock);
+ const bonus=save.upgrades.coinBoost?2:1;
+ save.score+=matching.length;save.coins+=matching.length*bonus;
+ const penalty=save.upgrades.shield?20:40;
  if(wrong.length){
-  const extra=save.upgrades.shield?20:40;
-  addBlocks(extra);
-  toast(`Wrong chute! +${extra} blocks. ${matching.length} sorted.`);
- }else{
-  toast(`Sorted ${matching.length}! +${matching.length*(save.upgrades.coinBoost?2:1)} coins.`);
- }
- persist();
+  addBlocks(penalty);
+  // Keep mistaken blocks in the world beside the chute rather than scoring them.
+  wrong.forEach((b,i)=>{
+   b.mesh.position.set(chute.x+(i-(wrong.length-1)/2)*.55,.75,chute.z+2.5);
+   b.vel.set((Math.random()-.5)*2,2,2);b.onChute=false;b.chute=null;blocks.push(b);
+  });
+  toast(`Wrong chute! +${penalty} blocks.`);
+ }else toast(`Correct chute! +${matching.length} sorted, +${matching.length*bonus} coins.`);
+ held.length=0;updateHand();persist();
 }
-function throwHeld(explosive=false){
+function throwBlocks(explosive=false){
  if(!held.length){toast("Pick up a block first.");return;}
- const ray=aimRay(),power=(save.dino?1.45:1)*(save.upgrades.superThrow?1.55:1);
- const hand=camera.position.clone().addScaledVector(ray.direction,1.05);
- const batch=held.splice(0);
- batch.forEach((b,i)=>{
-  b.mesh.position.copy(hand).add(new THREE.Vector3((i-(batch.length-1)/2)*.28,0,0));
-  b.vel.copy(ray.direction).multiplyScalar(15*power);
-  b.vel.y+=2.2;
-  b.vel.x+=(Math.random()-.5)*1.1;b.vel.z+=(Math.random()-.5)*1.1;
-  b.spin.set((Math.random()-.5)*14,(Math.random()-.5)*14,(Math.random()-.5)*14);
-  blocks.push(b);
+ const aim=ray(),power=(save.dino?1.45:1)*(save.upgrades.superThrow?1.55:1);
+ const origin=camera.position.clone().addScaledVector(aim.direction,1.0);
+ const thrown=held.splice(0);
+ thrown.forEach((b,i)=>{
+  b.mesh.position.copy(origin).add(new THREE.Vector3((i-(thrown.length-1)/2)*.25,0,0));
+  b.vel.copy(aim.direction).multiplyScalar(15*power);b.vel.y+=2.1;
+  b.spin.set((Math.random()-.5)*13,(Math.random()-.5)*13,(Math.random()-.5)*13);
+  b.onChute=false;b.chute=null;blocks.push(b);
  });
- renderHeld();
+ updateHand();
  if(explosive&&save.upgrades.tnt){
-  const origin=hand.clone().addScaledVector(ray.direction,4);
-  setTimeout(()=>explode(origin),700);
-  toast("TNT stick thrown!");
+  const boom=origin.clone().addScaledVector(aim.direction,4);
+  setTimeout(()=>explode(boom),650);toast("TNT block thrown!");
  }else toast("Block thrown!");
  persist();
 }
-function explode(origin){
- const radius=5;
+function explode(at){
  for(const b of blocks){
-  const delta=b.mesh.position.clone().sub(origin),dist=delta.length();
-  if(dist<radius){
-   const force=(1-dist/radius)*14;
-   delta.normalize();b.vel.addScaledVector(delta,force);b.vel.y+=force*.42;
-  }
+  const d=b.mesh.position.clone().sub(at),dist=d.length();
+  if(dist<5){const force=(1-dist/5)*13;d.normalize();b.vel.addScaledVector(d,force);b.vel.y+=force*.4;}
  }
- const flash=new THREE.PointLight(0xffa43b,28,14,2);
- flash.position.copy(origin);scene.add(flash);
- setTimeout(()=>scene.remove(flash),180);
+ const light=new THREE.PointLight(0xff9c3b,25,13,2);light.position.copy(at);scene.add(light);setTimeout(()=>scene.remove(light),180);
 }
-function useAction(){
+function action(){
+ if(!held.length){toast("Right-click to pick up blocks.");return;}
  const chute=aimChute();
- if(chute&&held.length)sortHeld(chute);
- else throwHeld(false);
+ if(chute){
+  // Blocks enter the chute at a physical throw velocity. They are scored after
+  // sliding down and reaching the collection section.
+  let hitCount=0;
+  const aim=ray(),power=(save.dino?1.45:1)*(save.upgrades.superThrow?1.55:1);
+  const origin=camera.position.clone().addScaledVector(aim.direction,1.0);
+  const thrown=held.splice(0);
+  thrown.forEach((b,i)=>{
+   b.mesh.position.copy(origin).add(new THREE.Vector3((i-(thrown.length-1)/2)*.18,0,0));
+   b.vel.copy(aim.direction).multiplyScalar(13*power);b.vel.y+=1.5;
+   b.onChute=true;b.chute=chute;b.spin.set((Math.random()-.5)*8,(Math.random()-.5)*8,(Math.random()-.5)*8);
+   blocks.push(b);hitCount++;
+  });
+  updateHand();toast(`Thrown toward ${COLORS[chute.color].name} chute`);persist();
+ }else throwBlocks(false);
 }
-function throwTNT(){
- if(!save.upgrades.tnt){toast("Buy TNT Sticks in the shop first.");return;}
- if(!held.length){toast("Pick up a block first.");return;}
- // Use the held block as the thrown explosive.
- throwHeld(true);
+function useTnt(){
+ if(!save.upgrades.tnt){toast("Buy TNT Sticks first.");return;}
+ throwBlocks(true);
 }
 
-let lastPointer={x:0,y:0};
 renderer.domElement.addEventListener("contextmenu",e=>e.preventDefault());
 renderer.domElement.addEventListener("mousedown",e=>{
  if(!locked)return;
  if(e.button===2){e.preventDefault();pickUp();}
- if(e.button===0)useAction();
+ if(e.button===0)action();
 });
 renderer.domElement.addEventListener("mousemove",e=>{
  if(!locked)return;
- const sens=.0021;
- player.yaw-=e.movementX*sens;
- player.pitch-=e.movementY*sens;
- player.pitch=Math.max(-1.42,Math.min(1.42,player.pitch));
- updateCamera();
+ player.yaw-=e.movementX*.0021;player.pitch-=e.movementY*.0021;
+ player.pitch=THREE.MathUtils.clamp(player.pitch,-1.42,1.42);updateCamera();
 });
 document.querySelector("#enterBtn").onclick=()=>renderer.domElement.requestPointerLock();
 document.addEventListener("pointerlockchange",()=>{
@@ -395,117 +309,145 @@ document.addEventListener("pointerlockchange",()=>{
 document.addEventListener("keydown",e=>{
  keys[e.code]=true;
  if(e.code==="KeyE")toggleShop();
- if(e.code==="KeyF")throwTNT();
+ if(e.code==="KeyF")useTnt();
  if(e.code==="Space"&&player.onGround&&save.upgrades.hover){player.vy=8;player.onGround=false;}
 });
 document.addEventListener("keyup",e=>keys[e.code]=false);
-
-function toggleShop(){
- const el=document.querySelector("#shop");
- el.style.display=el.style.display==="block"?"none":"block";
-}
 document.querySelector("#shopBtn").onclick=toggleShop;
+function toggleShop(){const e=document.querySelector("#shop");e.style.display=e.style.display==="block"?"none":"block";}
 function renderShop(){
- const root=document.querySelector("#shopItems");root.innerHTML="";
- for(const u of upgradeList){
-  const bought=u.id==="carry"?false:!!save.upgrades[u.id];
-  const maxed=u.id==="carry"?save.capacity>=20:bought;
-  const cost=u.id==="carry"?15:u.cost;
-  const button=document.createElement("button");
+ const root=document.querySelector("#shopItems");root.replaceChildren();
+ for(const u of upgrades){
+  const button=document.createElement("button"),bought=u.id!=="carry"&&!!save.upgrades[u.id];
+  const maxed=u.id==="carry"?save.capacity>=20:bought,cost=u.id==="carry"?15:u.cost;
   button.disabled=maxed||save.coins<cost;
-  button.innerHTML=`${u.name} — ${u.id==="carry"?15:u.cost} coins${maxed?" ✓":""}<br><small>${u.id==="carry"?`Current capacity: ${save.capacity}/20`:""+u.desc}</small>`;
+  button.innerHTML=`${u.name} — ${cost} coins${maxed?" ✓":""}<br><small>${u.id==="carry"?`Capacity ${save.capacity}/20`:u.desc}</small>`;
   button.onclick=()=>{
-   if(u.id==="carry"){
-    if(save.capacity<20&&save.coins>=15){save.coins-=15;save.capacity++;toast("Carry capacity increased!");}
-   }else if(!save.upgrades[u.id]&&save.coins>=u.cost){
-    save.coins-=u.cost;save.upgrades[u.id]=true;toast(`${u.name} unlocked!`);
-   }
-   persist();renderShop();
+   if(u.id==="carry"){if(save.capacity<20&&save.coins>=15){save.coins-=15;save.capacity++;}}
+   else if(!save.upgrades[u.id]&&save.coins>=u.cost){save.coins-=u.cost;save.upgrades[u.id]=true;}
+   persist();renderShop();toast(`${u.name} upgraded!`);
   };
   root.appendChild(button);
  }
 }
-function doMove(dt){
- const f=cameraForward();f.y=0;f.normalize();
- const right=new THREE.Vector3().crossVectors(f,new THREE.Vector3(0,1,0)).normalize();
- let wish=new THREE.Vector3();
- if(keys.KeyW)wish.add(f);
- if(keys.KeyS)wish.sub(f);
- if(keys.KeyD)wish.add(right);
- if(keys.KeyA)wish.sub(right);
- if(wish.lengthSq())wish.normalize();
- let speed=player.speed;
- if(save.upgrades.hover)speed*=1.5;
+document.querySelector("#resetBtn").onclick=()=>{if(confirm("Erase saved progress?")){localStorage.removeItem(KEY);location.reload();}};
+
+function movePlayer(dt){
+ const f=forward();f.y=0;f.normalize();const right=new THREE.Vector3().crossVectors(f,new THREE.Vector3(0,1,0)).normalize();
+ const move=new THREE.Vector3();
+ if(keys.KeyW)move.add(f);if(keys.KeyS)move.sub(f);if(keys.KeyD)move.add(right);if(keys.KeyA)move.sub(right);
+ if(move.lengthSq())move.normalize();
+ let speed=player.speed*(save.upgrades.hover?1.45:1);
  if(save.upgrades.magBoots&&held.length)speed*=.72;
- player.x+=wish.x*speed*dt;player.z+=wish.z*speed*dt;
- player.x=THREE.MathUtils.clamp(player.x,-12,12);
- player.z=THREE.MathUtils.clamp(player.z,-12,12);
+ player.x=THREE.MathUtils.clamp(player.x+move.x*speed*dt,-12,12);
+ player.z=THREE.MathUtils.clamp(player.z+move.z*speed*dt,-12,12);
  player.vy-=20*dt;player.y+=player.vy*dt;
  if(player.y<1.7){player.y=1.7;player.vy=0;player.onGround=true;}
  updateCamera();
 }
 
-// Lightweight custom rigid-block physics: gravity, broad-phase neighbor checks,
-// sphere-like collision resolution, friction, restitution and angular motion.
+// Custom collision system: cube-floor and arena contacts, block-block separation,
+// chute ramp/rail collisions, and a chute collection trigger.
+function resolveChute(b,dt){
+ const p=b.mesh.position,c=b.chute;
+ if(!c)return false;
+ const localX=p.x-c.x,localZ=p.z-c.z;
+ const insideX=Math.abs(localX)<1.58;
+ const onRamp=insideX&&localZ>-.75&&localZ<3.9;
+ if(onRamp){
+  // Slope down toward negative Z, with a collision plane under the block.
+  const floorY=.88+(localZ-1.5)*.18;
+  if(p.y-b.r<floorY){
+   p.y=floorY+b.r;
+   if(b.vel.y<0)b.vel.y=0;
+   // Gravity component carries the block down along the chute.
+   b.vel.z-=3.3*dt;
+   b.vel.x*=.94;
+   b.vel.z*=.995;
+   b.mesh.rotation.x+=(b.vel.z*.45)*dt;
+  }
+  // Solid raised side rails.
+  if(Math.abs(localX)>1.37){
+   p.x=c.x+Math.sign(localX)*1.37;
+   b.vel.x*=-.25;
+  }
+ }
+ // Back wall retains blocks in the catch bin.
+ if(Math.abs(localX)<1.8&&localZ< -3.05&&localZ> -3.65&&p.y<1.8){
+  p.z=c.z-3.05+b.r;b.vel.z=Math.abs(b.vel.z)*.12;
+ }
+ // Catch area at the lower end: score only the matching color.
+ const inCatch=insideX&&localZ< -1.05&&localZ> -3.05&&p.y<1.45;
+ if(inCatch){
+  if(b.color===c.color){
+   b.caught=(b.caught||0)+dt;
+   if(b.caught>.28){
+    save.score++;save.coins+=save.upgrades.coinBoost?2:1;
+    deleteBlock(b);persist();toast(`Block collected by ${COLORS[c.color].name} chute!`);
+    return true;
+   }
+  }else{
+   // Wrong-color blocks bounce back out and trigger the penalty once.
+   if(!b.wrongChute){
+    b.wrongChute=true;
+    b.vel.z=4.2;b.vel.y=2.2;
+    const penalty=save.upgrades.shield?20:40;addBlocks(penalty);
+    toast(`Wrong chute! +${penalty} blocks.`);
+   }
+  }
+ }
+ return false;
+}
 function physics(dt){
- const timeScale=save.upgrades.slowTime?.58:1;
- dt*=timeScale;
+ const scale=save.upgrades.slowTime?.58:1;dt*=scale;
  for(let i=0;i<blocks.length;i++){
   const b=blocks[i],p=b.mesh.position;
-  b.vel.y-=15.5*dt;
-  p.addScaledVector(b.vel,dt);
+  b.vel.y-=15.5*dt;p.addScaledVector(b.vel,dt);
   b.mesh.rotation.x+=b.spin.x*dt;b.mesh.rotation.y+=b.spin.y*dt;b.mesh.rotation.z+=b.spin.z*dt;
-  const floor=.34;
-  if(p.y<floor){
-   p.y=floor;
-   if(b.vel.y<0)b.vel.y*=- (save.upgrades.bouncy?.62:.22);
-   b.vel.x*=.86;b.vel.z*=.86;b.spin.multiplyScalar(.94);
+  let resting=false;
+  if(b.onChute)resting=resolveChute(b,dt);
+  if(resting)continue;
+  // Main arena floor collision.
+  if(p.y-b.r<.14){
+   p.y=.14+b.r;
+   if(b.vel.y<0)b.vel.y*=(save.upgrades.bouncy?.62:.2);
    if(Math.abs(b.vel.y)<.45)b.vel.y=0;
+   b.vel.x*=.84;b.vel.z*=.84;b.spin.multiplyScalar(.97);
   }
-  if(p.x< -worldBounds){p.x=-worldBounds;b.vel.x=Math.abs(b.vel.x)*.35;}
-  if(p.x>worldBounds){p.x=worldBounds;b.vel.x=-Math.abs(b.vel.x)*.35;}
-  if(p.z< -worldBounds){p.z=-worldBounds;b.vel.z=Math.abs(b.vel.z)*.35;}
-  if(p.z>worldBounds){p.z=worldBounds;b.vel.z=-Math.abs(b.vel.z)*.35;}
-  // Resolve nearby block-pair overlap and exchange a little momentum.
-  const from=Math.max(0,i-42);
-  for(let j=from;j<i;j++){
+  // Boundary walls.
+  if(p.x< -12.5+b.r){p.x=-12.5+b.r;b.vel.x=Math.abs(b.vel.x)*.35;}
+  if(p.x>12.5-b.r){p.x=12.5-b.r;b.vel.x=-Math.abs(b.vel.x)*.35;}
+  if(p.z< -12.5+b.r){p.z=-12.5+b.r;b.vel.z=Math.abs(b.vel.z)*.35;}
+  if(p.z>12.5-b.r){p.z=12.5-b.r;b.vel.z=-Math.abs(b.vel.z)*.35;}
+  // Nearby block collision checks. A small spatial window avoids testing all pairs.
+  for(let j=Math.max(0,i-45);j<i;j++){
    const a=blocks[j],q=a.mesh.position;
-   if(Math.abs(p.x-q.x)>.85||Math.abs(p.z-q.z)>.85||Math.abs(p.y-q.y)>.85)continue;
-   const delta=p.clone().sub(q),dist=delta.length(),min=.64;
+   if(Math.abs(p.x-q.x)>.85||Math.abs(p.y-q.y)>.85||Math.abs(p.z-q.z)>.85)continue;
+   const d=p.clone().sub(q),dist=d.length(),min=.62;
    if(dist>0&&dist<min){
-    const normal=delta.multiplyScalar(1/dist),overlap=min-dist;
-    p.addScaledVector(normal,overlap*.52);
-    q.addScaledVector(normal,-overlap*.48);
-    const relative=b.vel.clone().sub(a.vel).dot(normal);
-    if(relative<0){
-     const impulse=-(1.18)*relative*.5;
-     b.vel.addScaledVector(normal,impulse);
-     a.vel.addScaledVector(normal,-impulse);
-    }
+    const n=d.multiplyScalar(1/dist),overlap=min-dist;
+    p.addScaledVector(n,overlap*.52);q.addScaledVector(n,-overlap*.48);
+    const rel=b.vel.clone().sub(a.vel).dot(n);
+    if(rel<0){const impulse=-1.12*rel*.5;b.vel.addScaledVector(n,impulse);a.vel.addScaledVector(n,-impulse);}
    }
   }
   b.vel.x*=Math.pow(.992,dt*60);b.vel.z*=Math.pow(.992,dt*60);
   b.spin.multiplyScalar(Math.pow(.997,dt*60));
  }
 }
-let saveTimer=0;
 function animate(){
  requestAnimationFrame(animate);
  const dt=Math.min(clock.getDelta(),.03);
- doMove(dt);physics(dt);
- renderHeld();
+ movePlayer(dt);physics(dt);
+ for(let i=0;i<held.length;i++){
+  const m=handBlocks[i];if(m.visible){m.rotation.x+=dt*.8;m.rotation.y+=dt;}
+ }
  if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)document.querySelector("#toast").style.opacity=0;}
  saveTimer+=dt;if(saveTimer>8){saveTimer=0;persist();}
  renderer.render(scene,camera);
 }
-addEventListener("resize",()=>{
- camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
- renderer.setSize(innerWidth,innerHeight);
-});
-document.querySelector("#resetBtn").onclick=()=>{
- if(confirm("Erase saved progress and start again?")){localStorage.removeItem(SAVE_KEY);location.reload();}
-};
-updateHud();renderShop();updateCamera();animate();
+addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+updateHud();updateHand();renderShop();updateCamera();animate();
 </script>
 </body>
 </html>
